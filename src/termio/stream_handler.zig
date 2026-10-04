@@ -62,7 +62,7 @@ pub const StreamHandler = struct {
 
     /// The sides of drag and drop (OSC 72) programs can take part in,
     /// from the runtime's support and the configuration.
-    dnd_sides: terminal.kitty.dnd.Sides = .{ .drop = false, .drag = false },
+    dnd_sides: terminal.kitty.dnd.Options = .{ .drop = false, .drag = false },
 
     //---------------------------------------------------------------
     // Internal state
@@ -1535,12 +1535,13 @@ pub const StreamHandler = struct {
 
         var stream: std.Io.Writer.Allocating = .init(self.alloc);
         defer stream.deinit();
+        var options = self.dnd_sides;
+        options.limits = self.terminal.kitty_dnd_limits;
         const events = try terminal.kitty.dnd.handleCommand(
             &self.terminal.kitty_dnd,
             self.terminal.gpa(),
             &stream.writer,
-            self.dnd_sides,
-            self.terminal.kitty_dnd_limits,
+            options,
             v,
         );
 
