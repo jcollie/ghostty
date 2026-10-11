@@ -1,4 +1,5 @@
 const std = @import("std");
+const simd = @import("../../simd/main.zig");
 const Terminator = @import("../osc.zig").Terminator;
 
 /// The maximum raw bytes per base64-encoded chunk, chosen by kitty so a
@@ -200,16 +201,15 @@ test "encode: base64 payload chunking" {
     // Decodes back to the original data.
     var decoded: std.ArrayList(u8) = .empty;
     defer decoded.deinit(alloc);
+    var decoder: simd.base64.Streaming = .{};
     var it = std.mem.splitSequence(u8, out, "\x1b\\");
     while (it.next()) |osc| {
         if (osc.len == 0) continue;
         const payload_start = std.mem.indexOfScalar(u8, osc, ';').?;
         const payload = osc[std.mem.indexOfScalarPos(u8, osc, payload_start + 1, ';').? + 1 ..];
-        const n = try std.base64.standard.Decoder.calcSizeForSlice(payload);
-        const start = decoded.items.len;
-        try decoded.resize(alloc, start + n);
-        try std.base64.standard.Decoder.decode(decoded.items[start..], payload);
+        _ = try decoder.feedAppend(alloc, &decoded, payload);
     }
+    try decoder.finish();
     try testing.expectEqualSlices(u8, &data, decoded.items);
 }
 
