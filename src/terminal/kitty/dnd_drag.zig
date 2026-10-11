@@ -513,13 +513,16 @@ pub const DragSource = struct {
         self.pre_sent_bytes += payload.len;
 
         const item = &self.items[idx];
-        if (!try decodeInto(alloc, &item.decoder, &item.data, payload)) return try self.abort(
-            alloc,
-            writer,
-            .EINVAL,
-            "error while decoding base64 pre-sent data",
-            terminator,
-        );
+        _ = item.decoder.feedAppend(alloc, &item.data, payload) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Base64Invalid => return try self.abort(
+                alloc,
+                writer,
+                .EINVAL,
+                "error while decoding base64 pre-sent data",
+                terminator,
+            ),
+        };
         item.complete = true;
         return .none;
     }
@@ -585,13 +588,16 @@ pub const DragSource = struct {
             };
         }
 
-        if (!try decodeInto(alloc, &slot.decoder, &slot.data, payload)) return try self.abort(
-            alloc,
-            writer,
-            .EINVAL,
-            "could not base64 decode drag thumbnail data",
-            terminator,
-        );
+        _ = slot.decoder.feedAppend(alloc, &slot.data, payload) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Base64Invalid => return try self.abort(
+                alloc,
+                writer,
+                .EINVAL,
+                "could not base64 decode drag thumbnail data",
+                terminator,
+            ),
+        };
         return .none;
     }
 
@@ -620,22 +626,28 @@ pub const DragSource = struct {
         // Pre-sent data and images have no end-of-data message, so their
         // streams end here, possibly unpadded as kitty's clients send.
         for (self.items) |*item| {
-            if (!try finishInto(alloc, &item.decoder, &item.data)) return try self.abort(
-                alloc,
-                writer,
-                .EINVAL,
-                "error while decoding base64 pre-sent data",
-                terminator,
-            );
+            _ = item.decoder.finishUnpaddedAppend(alloc, &item.data) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Base64Invalid => return try self.abort(
+                    alloc,
+                    writer,
+                    .EINVAL,
+                    "error while decoding base64 pre-sent data",
+                    terminator,
+                ),
+            };
         }
         for (&self.images) |*slot| {
-            if (!try finishInto(alloc, &slot.decoder, &slot.data)) return try self.abort(
-                alloc,
-                writer,
-                .EINVAL,
-                "could not base64 decode drag thumbnail data",
-                terminator,
-            );
+            _ = slot.decoder.finishUnpaddedAppend(alloc, &slot.data) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Base64Invalid => return try self.abort(
+                    alloc,
+                    writer,
+                    .EINVAL,
+                    "could not base64 decode drag thumbnail data",
+                    terminator,
+                ),
+            };
         }
 
         var total: usize = 0;
@@ -965,13 +977,16 @@ pub const DragSource = struct {
         // leave unpadded.
         const before = item.data.items.len;
         if (!meta.more and payload.len == 0) {
-            if (!try finishInto(alloc, &item.decoder, &item.data)) return try self.abort(
-                alloc,
-                writer,
-                .EINVAL,
-                "failed to base64 decode drag source item data",
-                terminator,
-            );
+            _ = item.decoder.finishUnpaddedAppend(alloc, &item.data) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Base64Invalid => return try self.abort(
+                    alloc,
+                    writer,
+                    .EINVAL,
+                    "failed to base64 decode drag source item data",
+                    terminator,
+                ),
+            };
             self.buffered_bytes += item.data.items.len - before;
             item.complete = true;
             return .data;
@@ -984,13 +999,16 @@ pub const DragSource = struct {
             "too much drag source item data",
             terminator,
         );
-        if (!try decodeInto(alloc, &item.decoder, &item.data, payload)) return try self.abort(
-            alloc,
-            writer,
-            .EINVAL,
-            "failed to base64 decode drag source item data",
-            terminator,
-        );
+        _ = item.decoder.feedAppend(alloc, &item.data, payload) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Base64Invalid => return try self.abort(
+                alloc,
+                writer,
+                .EINVAL,
+                "failed to base64 decode drag source item data",
+                terminator,
+            ),
+        };
         self.buffered_bytes += item.data.items.len - before;
         return .data;
     }
@@ -1017,39 +1035,6 @@ pub const DragSource = struct {
         self.freeOffer(alloc);
         return if (was_active) .cancel else .none;
     }
-
-    /// Feed base64 payload into a streaming decoder, appending the
-    /// output. Returns false on invalid base64.
-    fn decodeInto(
-        alloc: Allocator,
-        decoder: *simd.base64.Streaming,
-        list: *std.ArrayList(u8),
-        payload: []const u8,
-    ) Allocator.Error!bool {
-        try list.ensureUnusedCapacity(alloc, decoder.maxLen(payload));
-        const decoded = decoder.feed(
-            payload,
-            list.unusedCapacitySlice(),
-        ) catch return false;
-        list.items.len += decoded.len;
-        return true;
-    }
-
-    /// Finish a streaming decoder whose stream may end unpadded,
-    /// appending any remaining output. Returns false on invalid base64.
-    fn finishInto(
-        alloc: Allocator,
-        decoder: *simd.base64.Streaming,
-        list: *std.ArrayList(u8),
-    ) Allocator.Error!bool {
-        try list.ensureUnusedCapacity(alloc, 3);
-        const decoded = decoder.finishUnpadded(
-            list.unusedCapacitySlice(),
-        ) catch return false;
-        list.items.len += decoded.len;
-        return true;
-    }
-
     /// Parse a client error name, mirroring kitty's parse_errno_name:
     /// unknown names are EIO.
     fn parseErrno(payload: []const u8) Errno {

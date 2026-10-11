@@ -1,4 +1,5 @@
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const options = @import("build_options");
 const assert = @import("../quirks.zig").inlineAssert;
 const base64_scalar = @import("base64_scalar.zig");
@@ -187,6 +188,21 @@ pub const Streaming = struct {
         return output[0..written];
     }
 
+    /// Feed input, appending what it decodes to list, which grows as
+    /// needed. Returns the appended bytes, valid until list is next
+    /// resized. On invalid input nothing is appended.
+    pub fn feedAppend(
+        self: *Streaming,
+        alloc: Allocator,
+        list: *std.ArrayList(u8),
+        input: []const u8,
+    ) (Allocator.Error || error{Base64Invalid})![]const u8 {
+        try list.ensureUnusedCapacity(alloc, self.maxLen(input));
+        const decoded = try self.feed(input, list.unusedCapacitySlice());
+        list.items.len += decoded.len;
+        return decoded;
+    }
+
     /// Decode one complete four character group, the only place
     /// padding is legal: the last two characters may be '=' ('=' in
     /// the second-to-last position requires it in the last). Returns
@@ -232,6 +248,19 @@ pub const Streaming = struct {
         defer self.* = .{};
         if (self.carry_len == 0) return output[0..0];
         return decodeStrict(self.carry[0..self.carry_len], output, .optional);
+    }
+
+    /// Like finishUnpadded, appending the final bytes to list. Returns
+    /// the appended bytes, valid until list is next resized.
+    pub fn finishUnpaddedAppend(
+        self: *Streaming,
+        alloc: Allocator,
+        list: *std.ArrayList(u8),
+    ) (Allocator.Error || error{Base64Invalid})![]const u8 {
+        try list.ensureUnusedCapacity(alloc, 3);
+        const decoded = try self.finishUnpadded(list.unusedCapacitySlice());
+        list.items.len += decoded.len;
+        return decoded;
     }
 };
 
@@ -498,4 +527,30 @@ test "base64 streaming decode invalid" {
         try testing.expectEqualStrings("lo", try s.feed("=", &output));
         try s.finish();
     }
+}
+
+test "base64 streaming decode appends to a list" {
+    const testing = std.testing;
+    const alloc = testing.allocator;
+
+    var list: std.ArrayList(u8) = .empty;
+    defer list.deinit(alloc);
+    try list.appendSlice(alloc, "> ");
+
+    // Chunks split mid-group, and an unpadded tail, append in order.
+    var s: Streaming = .{};
+    try testing.expectEqualStrings("dragged from kitte", try s.feedAppend(
+        alloc,
+        &list,
+        "ZHJhZ2dlZCBmcm9tIGtpdHRl",
+    ));
+    try testing.expectEqualStrings("", try s.feedAppend(alloc, &list, "bgo"));
+    try testing.expectEqualStrings("n\n", try s.finishUnpaddedAppend(alloc, &list));
+    try testing.expectEqualStrings("> dragged from kitten\n", list.items);
+
+    // Invalid input appends nothing.
+    try testing.expectError(error.Base64Invalid, s.feedAppend(alloc, &list, "!!!!"));
+    _ = try s.feedAppend(alloc, &list, "aGVsb");
+    try testing.expectError(error.Base64Invalid, s.finishUnpaddedAppend(alloc, &list));
+    try testing.expectEqualStrings("> dragged from kitten\nhel", list.items);
 }

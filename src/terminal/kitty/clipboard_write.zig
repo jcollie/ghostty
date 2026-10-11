@@ -179,22 +179,26 @@ pub const WriteState = struct {
         }
 
         // The payloads for one MIME region concatenate into a single
-        // strict base64 stream, decoded directly into the spool's
-        // unused capacity. Invalid data aborts the transaction; per
-        // the spec it must not be silently discarded "since that
-        // turns corrupted data into apparently valid data".
-        try self.spool.ensureUnusedCapacity(alloc, self.decoder.maxLen(payload));
-        const decoded = self.decoder.feed(
+        // strict base64 stream, decoded directly onto the spool.
+        // Invalid data aborts the transaction; per the spec it must not
+        // be silently discarded "since that turns corrupted data into
+        // apparently valid data".
+        const decoded = self.decoder.feedAppend(
+            alloc,
+            &self.spool,
             payload,
-            self.spool.unusedCapacitySlice(),
-        ) catch return error.Invalid;
+        ) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Base64Invalid => return error.Invalid,
+        };
 
         // The limit covers all decoded data in the transaction. Going
         // over it aborts the entire write; partial clipboard contents
         // must never reach the embedder.
-        const remaining = self.max_size -| self.spool.items.len;
-        if (decoded.len > remaining) return error.TooLarge;
-        self.spool.items.len += decoded.len;
+        if (self.spool.items.len > self.max_size) {
+            self.spool.items.len -= decoded.len;
+            return error.TooLarge;
+        }
     }
 
     /// Finish the decode stream of the entry currently receiving

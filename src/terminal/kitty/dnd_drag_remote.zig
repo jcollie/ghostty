@@ -228,10 +228,12 @@ pub const RemoteDrag = struct {
 
         var decoded: std.ArrayList(u8) = .empty;
         defer decoded.deinit(self.alloc);
-        try decoded.ensureUnusedCapacity(self.alloc, node.decoder.maxLen(payload));
-        const bytes = node.decoder.feed(payload, decoded.unusedCapacitySlice()) catch return .{
-            .errno = .EINVAL,
-            .desc = "could not base64 decode remote drag data",
+        const bytes = node.decoder.feedAppend(self.alloc, &decoded, payload) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Base64Invalid => return .{
+                .errno = .EINVAL,
+                .desc = "could not base64 decode remote drag data",
+            },
         };
         self.total += bytes.len;
         if (self.total > max_total_bytes) return .{
