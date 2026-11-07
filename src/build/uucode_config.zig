@@ -47,6 +47,23 @@ pub const tables = [_]config.Table{
         },
     },
     .{
+        // zig-font-shaper's fields, for an embedder that hands ghostty's
+        // uucode module to the shaper instead of building a second one,
+        // which Zig refuses when both pin the same uucode commit.
+        .name = "font_shaper",
+        .fields = &.{
+            "canonical_combining_class",
+            "decomposition_type",
+            "decomposition_mapping",
+            "is_composition_exclusion",
+            "script",
+            "joining_type",
+            "joining_group",
+            "bidi_mirroring",
+            "is_extended_pictographic",
+        },
+    },
+    .{
         .name = "buildtime",
         // Unpacked, because a packed table this size cannot be evaluated
         // at comptime by Zig 0.16.0 and this one has to be, whether or not
