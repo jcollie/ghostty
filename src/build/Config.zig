@@ -299,12 +299,8 @@ pub fn init(b: *std.Build, versions: Versions) !Config {
     config.i18n = b.option(
         bool,
         "i18n",
-        "Enables gettext-based internationalization. Enabled by default only for macOS, and other Unix-like systems like Linux and FreeBSD when using glibc.",
-    ) orelse switch (target.result.os.tag) {
-        .macos, .ios => true,
-        .linux, .freebsd => target.result.isGnuLibC(),
-        else => false,
-    };
+        "Embeds every translation in i18n/, rather than English alone. Enabled by default.",
+    ) orelse true;
 
     //---------------------------------------------------------------
     // Ghostty Exe Properties

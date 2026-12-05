@@ -1,0 +1,23 @@
+# Bulgarian translations for com.mitchellh.ghostty.nautilus package.
+# Copyright (C) 2025 Mitchell Hashimoto
+# This file is distributed under the same license as the com.mitchellh.ghostty.nautilus package.
+# Damyan Bogoev <damyan.bogoev@gmail.com>, 2025.
+# reo101 <pavel.atanasov2001@gmail.com>, 2025.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: com.mitchellh.ghostty.nautilus\n"
+"Report-Msgid-Bugs-To: m@mitchellh.com\n"
+"POT-Creation-Date: 2026-11-21 21:09-0600\n"
+"PO-Revision-Date: 2026-08-13 13:40+0300\n"
+"Last-Translator: reo101 <pavel.atanasov2001@gmail.com>\n"
+"Language-Team: Bulgarian <dict@ludost.net>\n"
+"Language: bg\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: dist/linux/ghostty_nautilus.py
+msgid "Open in Ghostty"
+msgstr "Отвори в Ghostty"

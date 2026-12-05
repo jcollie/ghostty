@@ -19,10 +19,10 @@
     "url": "git+https://git.jcollie.dev/jeff/zig-datetime.git#7c6f2d07e5425377c6e65a5d08fd4ad49c56b8ec",
     "hash": "sha256-+5Pi8CmvHcM3c6nrkg9mBowS+wygfpSht+2h0JLGuKs="
   },
-  "fluent-0.2.0-N_WW89VxdADdQHwk_GyLm6lOgG5yazwKiwbaVa8whb-V": {
+  "fluent-0.3.0-N_WW88N3dQACDOx6h3EkfETnZAa_7i8uSMvxPmhNtP-r": {
     "name": "fluent",
-    "url": "git+https://git.jcollie.dev/jeff/zig-fluent.git#4fc5ca754fc060a7691aa5d821814f1b4f12e1c4",
-    "hash": "sha256-VXGcw3HNm7bfi1Ps3S9Ddhkhwyjl0/FoJV/K1m2/YuQ="
+    "url": "git+https://git.jcollie.dev/jeff/zig-fluent.git#bc976ac3c1af0697b86f0e4cb8ee54b6b4ee1d91",
+    "hash": "sha256-VoFMU1q6bzWepS1KCQW8IxnoxjSHb0O3Qzyml45id3o="
   },
   "N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ": {
     "name": "fontconfig",
@@ -33,11 +33,6 @@
     "name": "freetype",
     "url": "https://deps.files.ghostty.org/freetype-1220b81f6ecfb3fd222f76cf9106fecfa6554ab07ec7fdc4124b9bb063ae2adf969d.tar.gz",
     "hash": "sha256-QnIB9dUVFnDQXB9bRb713aHy592XHvVPD+qqf/0quQw="
-  },
-  "N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-": {
-    "name": "gettext",
-    "url": "https://deps.files.ghostty.org/gettext-0.24.tar.gz",
-    "hash": "sha256-yRhQPVk9cNr0hE0XWhPYFq+stmfAb7oeydzVACwVGLc="
   },
   "N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy": {
     "name": "glslang",

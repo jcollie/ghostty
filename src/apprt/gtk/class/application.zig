@@ -309,17 +309,20 @@ pub const Application = extern struct {
                 // Override LANG if we need to (sync global environs if so)
                 _ = setenv("LANG", @ptrCast(language), 1);
                 global.syncEnviron();
+
+                // Translations chose their language from the environment
+                // before the configuration was read, so choose again.
+                if (global.environMap()) |env| {
+                    var environ_map = env;
+                    defer environ_map.deinit();
+                    internal_os.i18n.reload(global.alloc(), &environ_map) catch |err| {
+                        log.warn("unable to change the translations' language: {}", .{err});
+                    };
+                } else |err| {
+                    log.warn("unable to read the environment: {}", .{err});
+                }
             }
             break :saved_language old_language;
-        };
-
-        // Set gettext global domain to be our app so that our unqualified
-        // translations map to our translations.
-        internal_os.i18n.initGlobalDomain() catch |err| {
-            // Failures shuldn't stop application startup. Our app may
-            // not translate correctly but it should still work. In the
-            // future we may want to add this to the GUI to show.
-            log.warn("i18n initialization failed error={}", .{err});
         };
 
         // Setup our GTK init env vars
