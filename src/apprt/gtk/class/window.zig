@@ -1200,7 +1200,7 @@ pub const Window = extern struct {
         if (priv.config) |config_obj| {
             const config = config_obj.get();
             if (config.@"app-notifications".@"config-reload") {
-                self.addToast(i18n._("Reloaded the configuration"));
+                self.addToast(i18n.t(.@"window-toast.config-reloaded"));
             }
         }
 
@@ -1935,9 +1935,9 @@ pub const Window = extern struct {
         }
 
         if (!cleared)
-            self.addToast(i18n._("Copied to clipboard"))
+            self.addToast(i18n.t(.@"window-toast.copied"))
         else
-            self.addToast(i18n._("Cleared clipboard"));
+            self.addToast(i18n.t(.@"window-toast.cleared"));
     }
 
     fn surfaceMenu(
@@ -2076,7 +2076,7 @@ pub const Window = extern struct {
             "application-name",
             name,
             "developer-name",
-            i18n._("Ghostty Developers"),
+            i18n.t(.@"about-dialog.developer-name").ptr,
             "application-icon",
             icon,
             "version",

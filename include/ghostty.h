@@ -1165,6 +1165,17 @@ typedef enum {
 GHOSTTY_API int ghostty_init(uintptr_t, char* GHOSTTY_NULLABLE* GHOSTTY_NONNULL);
 GHOSTTY_API void ghostty_cli_try_action(void);
 GHOSTTY_API ghostty_info_s ghostty_info(void);
+
+// Look up a message in Ghostty's catalog, in the current application
+// language. The argument is a message identifier from i18n/en-US.ftl, not
+// English text: "global-keybind-unavailable", or "window-main-menu.copy"
+// for an attribute. The result is owned by libghostty and valid for as
+// long as it is initialized.
+//
+// Only messages that take no arguments can be looked up. For an unknown
+// identifier, or one whose message takes arguments, the argument itself is
+// returned (the same pointer), so it must stay valid while the result is
+// in use.
 GHOSTTY_API const char* ghostty_translate(const char*);
 GHOSTTY_API void ghostty_string_free(ghostty_string_s);
 

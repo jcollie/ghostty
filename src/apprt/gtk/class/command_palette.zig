@@ -686,13 +686,11 @@ const Command = extern struct {
 
                 const alloc = priv.arena.allocator();
                 const effective_title = surface.getEffectiveTitle() orelse
-                    std.mem.span(i18n._("Untitled"));
+                    i18n.t(.@"command-palette.untitled");
 
-                j.title = alloc.printSentinel(
-                    "{s}: {s}",
-                    .{ i18n._("Focus"), effective_title },
-                    0,
-                ) catch null;
+                j.title = i18n.fmt(alloc, .@"command-palette.focus", &.{
+                    .{ .name = "title", .value = .{ .string = effective_title } },
+                }) catch null;
 
                 return j.title;
             },
