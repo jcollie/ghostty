@@ -36,6 +36,12 @@
             .hash = "libxev-0.0.0-86vtc8QQFACz0sVc7U-VDiDIgH-XfBuEY5JpABLjHNpn",
             .lazy = true,
         },
+        .fluent = .{
+            // jcollie/zig-fluent
+            .url = "git+https://git.jcollie.dev/jeff/zig-fluent.git#4fc5ca754fc060a7691aa5d821814f1b4f12e1c4",
+            .hash = "fluent-0.2.0-N_WW89VxdADdQHwk_GyLm6lOgG5yazwKiwbaVa8whb-V",
+            .lazy = true,
+        },
         .vaxis = .{
             // rockorager/libvaxis
             .url = "https://deps.files.ghostty.org/vaxis-0620b34e091deaa6f64608922be3814147128dfb.tar.gz",

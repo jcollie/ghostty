@@ -1,6 +1,11 @@
 const std = @import("std");
 const builtin = @import("builtin");
+const assert = std.debug.assert;
 const build_config = @import("../build_config.zig");
+
+const fluent = @import("fluent");
+const catalog = @import("i18n_catalog");
+const Allocator = std.mem.Allocator;
 
 const log = std.log.scoped(.i18n);
 
@@ -185,4 +190,212 @@ test "_ returns msgid at comptime" {
 
     const msgid = comptime @"_"("Ghostty");
     try testing.expectEqualStrings("Ghostty", std.mem.span(msgid));
+}
+
+// Fluent
+//
+// Messages are asked for by `Id`, which is generated from the source catalog
+// `i18n/en-US.ftl`, so asking for one that does not exist is a compile error.
+// Every catalog is embedded; `load` picks the user's locales out of them, best
+// first, with the source catalog last so that a message a translation lacks
+// falls back to English.
+//
+// Every message that takes no arguments is formatted once, by `load`, so that
+// `t` can hand out a borrowed, stable, NUL-terminated string -- what GTK wants
+// -- without an allocator or a lock. Messages with arguments go through `fmt`.
+
+/// A message, or one attribute of a message (`message.attribute`), in the
+/// source catalog.
+pub const Id = catalog.Id;
+
+/// An argument to a message, such as `$path`.
+pub const Args = fluent.Args;
+
+/// The most locales a user can ask for. GNU's `LANGUAGE` is a list, and past
+/// this nobody is served any better.
+const max_preferred = 8;
+
+const State = struct {
+    /// Owns the bundles' backing memory and every string in `strings`.
+    arena: std.heap.ArenaAllocator,
+
+    /// The locales to try, best first. The source catalog is always last.
+    bundles: []fluent.Bundle,
+
+    /// Every message that takes no arguments, formatted. Indexed by `Id`;
+    /// null for a message that takes arguments.
+    strings: [ids_len]?[:0]const u8,
+};
+
+const ids_len = @typeInfo(Id).@"enum".field_names.len;
+
+var state: ?State = null;
+
+/// The English of `id`, at compile time. A compile error if the message is
+/// not plain text in the source catalog.
+pub fn sourceText(comptime id: Id) [:0]const u8 {
+    return comptime catalog.source_text[@backingInt(id)] orelse
+        @compileError("message '" ++ @tagName(id) ++ "' is not plain text in i18n/en-US.ftl");
+}
+
+/// The variables `id` refers to in the source catalog.
+pub fn variables(id: Id) []const []const u8 {
+    return catalog.variables[@backingInt(id)];
+}
+
+/// Choose the user's locales from the environment and format every message
+/// that takes no arguments.
+///
+/// Called once by the global state initialization, before any other thread
+/// exists. Until it has run, `t` returns the source catalog's English and
+/// `fmt` the message's identifier. A translation that fails to parse is
+/// logged and the rest of it is used: a missing message falls back to
+/// English, which is what the fallback is for.
+pub fn load(gpa: Allocator, environ: *const std.process.Environ.Map) Allocator.Error!void {
+    assert(state == null);
+
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    errdefer arena.deinit();
+    const alloc = arena.allocator();
+
+    var preferred_buf: [max_preferred]fluent.Locale = undefined;
+    const preferred = fluent.system.preferredLocales(&preferred_buf, environ);
+
+    // Every embedded catalog, the source last.
+    const all = catalog.translations ++ [_]catalog.Translation{catalog.source};
+    var available: [all.len]fluent.Locale = undefined;
+    for (all, &available) |translation, *locale| {
+        locale.* = fluent.Locale.parse(translation.tag) catch unreachable;
+    }
+
+    var order_buf: [all.len]usize = undefined;
+    const order = fluent.negotiate(
+        preferred,
+        &available,
+        .{ .default = all.len - 1 },
+        &order_buf,
+    );
+
+    var bundles: std.ArrayList(fluent.Bundle) = .empty;
+    errdefer for (bundles.items) |*b| b.deinit();
+    for (order) |i| try bundles.append(alloc, try loadBundle(gpa, all[i]));
+
+    var strings: [ids_len]?[:0]const u8 = undefined;
+    for (&strings, 0..) |*string, i| {
+        const id: Id = @fromBackingInt(@intCast(i));
+        string.* = if (variables(id).len == 0)
+            try format(alloc, bundles.items, id, &.{})
+        else
+            null;
+    }
+
+    for (bundles.items) |*b| log.debug("locale chain: {f}", .{b.locale});
+
+    // Last, because the arena is copied in: nothing may allocate from the
+    // local one after this.
+    state = .{
+        .arena = arena,
+        .bundles = bundles.items,
+        .strings = strings,
+    };
+}
+
+/// Release what `load` made. Only for leak checking at exit.
+pub fn unload() void {
+    const s = &(state orelse return);
+    for (s.bundles) |*b| b.deinit();
+    s.arena.deinit();
+    state = null;
+}
+
+/// A message that takes no arguments, in the user's language. Borrowed, and
+/// valid until `unload`.
+///
+/// Asking for a message that takes arguments is a bug -- use `fmt` -- and
+/// returns its identifier.
+pub fn t(id: Id) [:0]const u8 {
+    const s = &(state orelse
+        return catalog.source_text[@backingInt(id)] orelse @tagName(id));
+    if (s.strings[@backingInt(id)]) |string| return string;
+    assert(false);
+    return @tagName(id);
+}
+
+/// A message formatted with `args`, in the user's language. The caller owns
+/// the result.
+pub fn fmt(alloc: Allocator, id: Id, args: Args) Allocator.Error![:0]u8 {
+    const s = &(state orelse return alloc.dupeSentinel(u8, @tagName(id), 0));
+    return format(alloc, s.bundles, id, args);
+}
+
+/// Format `id` with the first bundle in `bundles` that has it.
+fn format(
+    alloc: Allocator,
+    bundles: []const fluent.Bundle,
+    id: Id,
+    args: Args,
+) Allocator.Error![:0]u8 {
+    const name = @tagName(id);
+    const dot = std.mem.findScalar(u8, name, '.');
+    const message = if (dot) |i| name[0..i] else name;
+    const attribute = if (dot) |i| name[i + 1 ..] else null;
+
+    for (bundles) |*bundle| {
+        const entry = bundle.getMessage(message) orelse continue;
+        const pattern = if (attribute) |a| entry.attribute(a) else entry.value;
+        var out: std.Io.Writer.Allocating = .init(alloc);
+        errdefer out.deinit();
+        try bundle.writePattern(alloc, pattern orelse continue, args, null, &out.writer);
+        return out.toOwnedSliceSentinel(0);
+    }
+
+    // The source catalog defines every `Id`, so only a source catalog that
+    // failed to load gets here.
+    return alloc.dupeSentinel(u8, name, 0);
+}
+
+fn loadBundle(gpa: Allocator, translation: catalog.Translation) Allocator.Error!fluent.Bundle {
+    const locale = fluent.Locale.parse(translation.tag) catch unreachable;
+    var bundle: fluent.Bundle = try .init(gpa, locale);
+    errdefer bundle.deinit();
+
+    var errors: fluent.Errors = .empty;
+    defer errors.deinit(gpa);
+    try bundle.addResource(translation.text, .{}, &errors);
+    for (errors.items) |err| log.warn("{s}.ftl: {f}", .{ translation.tag, err });
+    return bundle;
+}
+
+test "t before load is the source catalog's English" {
+    const testing = std.testing;
+    try testing.expectEqualStrings("Copy", t(.@"window-main-menu.copy"));
+    try testing.expectEqualStrings("About Ghostty", t(.@"window-main-menu.about"));
+}
+
+test "sourceText" {
+    const testing = std.testing;
+    try testing.expectEqualStrings("Ghostty", comptime sourceText(.@"command-text-ghost"));
+}
+
+test "load, t and fmt in English" {
+    const testing = std.testing;
+    var environ: std.process.Environ.Map = .init(testing.allocator);
+    defer environ.deinit();
+    try environ.put("LANG", "en_US.UTF-8");
+
+    try load(testing.allocator, &environ);
+    defer unload();
+
+    try testing.expectEqualStrings("Copy", t(.@"window-main-menu.copy"));
+    // A term is a placeable like any other, and so isolated.
+    try testing.expectEqualStrings(
+        "About \u{2068}Ghostty\u{2069}",
+        t(.@"window-main-menu.about"),
+    );
+
+    const title = try fmt(testing.allocator, .@"close-confirm-dialog", &.{
+        .{ .name = "target", .value = .{ .string = "tab" } },
+    });
+    defer testing.allocator.free(title);
+    try testing.expectEqualStrings("Close Tab?", title);
 }
