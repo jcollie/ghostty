@@ -223,6 +223,14 @@ pub fn init(opts: InitOpts) !void {
     if (self.resources_dir.app()) |v| internal_os.i18n.init(v) catch |err| {
         std.log.warn("failed to init i18n, translations will not be available err={}", .{err});
     };
+
+    // Choose the user's language for the Fluent catalogs. This reads the
+    // environment as ensureLocale left it.
+    {
+        var environ_map = try self.environ.createMap(self.alloc);
+        defer environ_map.deinit();
+        try internal_os.i18n.load(self.alloc, &environ_map);
+    }
 }
 
 /// Cleans up the global state. This doesn't _need_ to be called but
@@ -233,6 +241,7 @@ pub fn deinit() void {
     const self = &state.?;
 
     self.resources_dir.deinit(self.alloc);
+    internal_os.i18n.unload();
 
     // Flush our crash logs
     crash.deinit();

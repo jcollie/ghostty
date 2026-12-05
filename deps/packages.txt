@@ -1,3 +1,5 @@
+git+https://git.jcollie.dev/jeff/zig-datetime.git#7c6f2d07e5425377c6e65a5d08fd4ad49c56b8ec
+git+https://git.jcollie.dev/jeff/zig-fluent.git#4fc5ca754fc060a7691aa5d821814f1b4f12e1c4
 https://deps.files.ghostty.org/DearBindings_v0.17_ImGui_v1.92.5-docking.tar.gz
 https://deps.files.ghostty.org/JetBrainsMono-2.304.tar.gz
 https://deps.files.ghostty.org/N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI.tar.gz

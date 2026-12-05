@@ -51,6 +51,18 @@
       url = "https://deps.files.ghostty.org/breakpad-b99f444ba5f6b98cac261cbb391d8766b34a5918.tar.gz";
       hash = "sha256-Pro7cOujfdYAc3REK6HDyi/tlyH+Sq5Yt/OjQ0lg4FE=";
     };
+    "datetime-0.2.0-6-va780-SQD89lAOCqX4Ui66e65P4C4EdwDRMvPHh_xq" = fetchZigGit {
+      name = "datetime";
+      url = "https://git.jcollie.dev/jeff/zig-datetime.git";
+      rev = "7c6f2d07e5425377c6e65a5d08fd4ad49c56b8ec";
+      hash = "sha256-+5Pi8CmvHcM3c6nrkg9mBowS+wygfpSht+2h0JLGuKs=";
+    };
+    "fluent-0.2.0-N_WW89VxdADdQHwk_GyLm6lOgG5yazwKiwbaVa8whb-V" = fetchZigGit {
+      name = "fluent";
+      url = "https://git.jcollie.dev/jeff/zig-fluent.git";
+      rev = "4fc5ca754fc060a7691aa5d821814f1b4f12e1c4";
+      hash = "sha256-3jKAuZ9vkTFVQFc6sxHMuCC0+UkS1KsqyMy4OcmuSas=";
+    };
     "N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ" = fetchzip {
       name = "fontconfig";
       url = "https://deps.files.ghostty.org/N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ.tar.xz";

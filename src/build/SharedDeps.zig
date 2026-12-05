@@ -5,6 +5,7 @@ const builtin = @import("builtin");
 
 const Config = @import("Config.zig");
 const HelpStrings = @import("HelpStrings.zig");
+const I18nCatalog = @import("I18nCatalog.zig");
 const MetallibStep = @import("MetallibStep.zig");
 const UnicodeTables = @import("UnicodeTables.zig");
 const GhosttyFrameData = @import("GhosttyFrameData.zig");
@@ -16,6 +17,9 @@ config: *const Config,
 
 options: *std.Build.Step.Options,
 help_strings: HelpStrings,
+/// The embedded translations. Null in a libghostty-vt build, for the same
+/// reason as `framedata`, and until the `fluent` dependency is fetched.
+i18n_catalog: ?I18nCatalog,
 metallib: ?*MetallibStep,
 unicode_tables: UnicodeTables,
 /// The animation data for `ghostty +boo`. Building it compiles a helper
@@ -91,6 +95,10 @@ pub fn init(b: *std.Build, cfg: *const Config) !SharedDeps {
     var result: SharedDeps = .{
         .config = cfg,
         .help_strings = try .init(b, cfg),
+        .i18n_catalog = if (cfg.emit_lib_vt and !cfg.emit_bench and !cfg.emit_exe)
+            null
+        else
+            try .init(b, cfg),
         .unicode_tables = try .init(b, uucode_tables),
         .framedata = if (cfg.emit_lib_vt and !cfg.emit_bench and !cfg.emit_exe)
             null
@@ -553,6 +561,12 @@ pub fn add(
     })) |dep| {
         step.root_module.addImport("zf", dep.module("zf"));
     }
+    if (b.lazyDependency("fluent", .{
+        .target = target,
+        .optimize = optimize,
+    })) |dep| {
+        step.root_module.addImport("fluent", dep.module("fluent"));
+    }
 
     // Mac Stuff
     if (step.rootModuleTarget().os.tag.isDarwin()) {
@@ -703,6 +717,7 @@ pub fn add(
     }
 
     self.help_strings.addImport(step);
+    if (self.i18n_catalog) |*catalog| catalog.addImport(step);
     self.unicode_tables.addImport(step);
     self.framedata.?.addImport(step);
 

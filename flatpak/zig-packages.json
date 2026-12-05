@@ -18,6 +18,18 @@
     "sha256": "6cca98943d1a990766cef61077c09aff5938063fe17a1efe1228e5412b6d6ad9"
   },
   {
+    "type": "git",
+    "url": "https://git.jcollie.dev/jeff/zig-datetime.git",
+    "commit": "7c6f2d07e5425377c6e65a5d08fd4ad49c56b8ec",
+    "dest": "vendor/p/datetime-0.2.0-6-va780-SQD89lAOCqX4Ui66e65P4C4EdwDRMvPHh_xq"
+  },
+  {
+    "type": "git",
+    "url": "https://git.jcollie.dev/jeff/zig-fluent.git",
+    "commit": "4fc5ca754fc060a7691aa5d821814f1b4f12e1c4",
+    "dest": "vendor/p/fluent-0.2.0-N_WW89VxdADdQHwk_GyLm6lOgG5yazwKiwbaVa8whb-V"
+  },
+  {
     "type": "archive",
     "url": "https://deps.files.ghostty.org/N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ.tar.xz",
     "dest": "vendor/p/N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ",
