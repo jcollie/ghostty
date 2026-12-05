@@ -588,6 +588,9 @@ pub fn build(b: *std.Build) !void {
         // Normal test running
         addShardedTestRuns(b, &config, test_exe, test_step, test_shards);
 
+        // The translations are checked with the tests.
+        if (deps.i18n_catalog) |catalog| test_step.dependOn(catalog.test_step);
+
         // Normal tests always test our libghostty modules
         //test_step.dependOn(test_lib_vt_step);
 

@@ -136,6 +136,15 @@ into Ghostty.
 Before opening a pull request with the new translation file, add it to
 `CODEOWNERS`, as described in ["Localization teams"](#localization-teams).
 
+## Checking translations
+
+`zig build test-i18n` checks every translation the way Ghostty will read it,
+with zig-fluent's `fluent` tool, and names the line of anything wrong: text that
+does not parse, a variable Ghostty never passes, a message or attribute the
+source catalog no longer has, or a comment indented into a message where it
+becomes text. Untranslated messages are not errors. `zig build i18n-status`
+prints how complete each translation is.
+
 ## Viewing translations
 
 Run `zig build run`. Ghostty uses your system language by default; if your

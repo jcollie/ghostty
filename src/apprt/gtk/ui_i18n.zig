@@ -211,3 +211,128 @@ test "translate an element on its own" {
         result,
     );
 }
+
+/// A `C_("id", "English")` in a Blueprint file. `id` borrows from the file;
+/// `english` is unescaped and owned.
+const BlueprintString = struct { id: []const u8, english: []u8 };
+
+/// Every `C_("id", "English")` in `source`, a Blueprint file.
+fn blueprintStrings(
+    alloc: Allocator,
+    source: []const u8,
+) !std.ArrayList(BlueprintString) {
+    var result: std.ArrayList(BlueprintString) = .empty;
+    errdefer {
+        for (result.items) |item| alloc.free(item.english);
+        result.deinit(alloc);
+    }
+
+    var pos: usize = 0;
+    while (std.mem.findPos(u8, source, pos, "C_(")) |at| {
+        pos = at + "C_(".len;
+        skipSpace(source, &pos);
+        // An identifier has nothing to unescape, so it can be borrowed.
+        const id_start = pos + 1;
+        const id = try blueprintString(alloc, source, &pos);
+        defer alloc.free(id);
+        skipSpace(source, &pos);
+        if (pos >= source.len or source[pos] != ',') return error.InvalidBlueprint;
+        pos += 1;
+        const text = try blueprintString(alloc, source, &pos);
+        errdefer alloc.free(text);
+        try result.append(alloc, .{
+            .id = source[id_start..][0..id.len],
+            .english = text,
+        });
+    }
+    return result;
+}
+
+/// The string literal at `pos`, after any whitespace, unescaped.
+fn blueprintString(alloc: Allocator, source: []const u8, pos: *usize) ![]u8 {
+    skipSpace(source, pos);
+    if (pos.* >= source.len or source[pos.*] != '"') return error.InvalidBlueprint;
+    pos.* += 1;
+
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(alloc);
+    while (pos.* < source.len) : (pos.* += 1) {
+        switch (source[pos.*]) {
+            '"' => {
+                pos.* += 1;
+                return out.toOwnedSlice(alloc);
+            },
+            '\\' => {
+                pos.* += 1;
+                if (pos.* >= source.len) break;
+                try out.append(alloc, switch (source[pos.*]) {
+                    'n' => '\n',
+                    't' => '\t',
+                    else => |c| c,
+                });
+            },
+            else => |c| try out.append(alloc, c),
+        }
+    }
+    return error.InvalidBlueprint;
+}
+
+fn skipSpace(source: []const u8, pos: *usize) void {
+    while (pos.* < source.len and std.ascii.isWhitespace(source[pos.*])) pos.* += 1;
+}
+
+test "Blueprint English matches the source catalog" {
+    const testing = std.testing;
+    const gresource = @import("build/gresource.zig");
+
+    var failed = false;
+    inline for (gresource.blueprints) |bp| {
+        const path = std.fmt.comptimePrint("ui/{d}.{d}/{s}.blp", .{ bp.major, bp.minor, bp.name });
+        var strings = try blueprintStrings(testing.allocator, @embedFile(path));
+        defer {
+            for (strings.items) |item| testing.allocator.free(item.english);
+            strings.deinit(testing.allocator);
+        }
+
+        for (strings.items) |item| {
+            const id = std.meta.stringToEnum(i18n.Id, item.id) orelse {
+                std.debug.print("{s}: unknown message '{s}'\n", .{ path, item.id });
+                failed = true;
+                continue;
+            };
+            const expected = i18n.english(id) orelse {
+                std.debug.print("{s}: message '{s}' is not plain text\n", .{ path, item.id });
+                failed = true;
+                continue;
+            };
+            if (!std.mem.eql(u8, expected, item.english)) {
+                std.debug.print(
+                    "{s}: '{s}' is \"{s}\" here but \"{s}\" in i18n/en-US.ftl\n",
+                    .{ path, item.id, item.english, expected },
+                );
+                failed = true;
+            }
+        }
+    }
+    try testing.expect(!failed);
+}
+
+test blueprintStrings {
+    const testing = std.testing;
+    var strings = try blueprintStrings(testing.allocator,
+        \\  label: C_("a.b", "Copy");
+        \\  body: C_(
+        \\    "c",
+        \\    "Say \"hi\""
+        \\  );
+    );
+    defer {
+        for (strings.items) |item| testing.allocator.free(item.english);
+        strings.deinit(testing.allocator);
+    }
+    try testing.expectEqual(@as(usize, 2), strings.items.len);
+    try testing.expectEqualStrings("a.b", strings.items[0].id);
+    try testing.expectEqualStrings("Copy", strings.items[0].english);
+    try testing.expectEqualStrings("c", strings.items[1].id);
+    try testing.expectEqualStrings("Say \"hi\"", strings.items[1].english);
+}
