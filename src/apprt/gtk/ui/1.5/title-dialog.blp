@@ -2,11 +2,11 @@ using Gtk 4.0;
 using Adw 1;
 
 template $GhosttyTitleDialog: Adw.AlertDialog {
-  body: _("Leave blank to restore the default title.");
+  body: C_("title-dialog.body", "Leave blank to restore the default title.");
 
   responses [
-    cancel: _("Cancel"),
-    ok: _("OK") suggested,
+    cancel: C_("title-dialog.cancel", "Cancel"),
+    ok: C_("title-dialog.ok", "OK") suggested,
   ]
 
   default-response: "ok";

@@ -18,5 +18,6 @@ test {
     _ = @import("gtk/key.zig");
     _ = @import("gtk/media.zig");
     _ = @import("gtk/portal.zig");
+    _ = @import("gtk/ui_i18n.zig");
     _ = @import("gtk/scale.zig");
 }

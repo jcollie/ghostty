@@ -4,6 +4,7 @@ const gobject = @import("gobject");
 const gtk = @import("gtk");
 
 const gresource = @import("../build/gresource.zig");
+const ui_i18n = @import("../ui_i18n.zig");
 const Inspector = @import("../../../inspector/Inspector.zig");
 
 const Common = @import("../class.zig").Common;
@@ -216,7 +217,7 @@ pub const InspectorWidget = extern struct {
 
         fn init(class: *Class) callconv(.c) void {
             gobject.ext.ensureType(ImguiWidget);
-            gtk.Widget.Class.setTemplateFromResource(
+            ui_i18n.setTemplateFromResource(
                 class.as(gtk.Widget.Class),
                 comptime gresource.blueprint(.{
                     .major = 1,

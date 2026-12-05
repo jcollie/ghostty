@@ -8,13 +8,13 @@ template $GhosttyClipboardConfirmationDialog: Adw.AlertDialog {
 
   notify::blur => $notify_blur();
   notify::request => $notify_request();
-  heading: _("Authorize Clipboard Access");
+  heading: C_("clipboard-confirm-dialog", "Authorize Clipboard Access");
   // Not localized because this is a placeholder users never see.
   body: "If you see this text, there is a bug in Ghostty. Please report it.";
 
   responses [
-    cancel: _("Deny") suggested,
-    ok: _("Allow") destructive,
+    cancel: C_("clipboard-confirm-dialog.deny", "Deny") suggested,
+    ok: C_("clipboard-confirm-dialog.allow", "Allow") destructive,
   ]
 
   default-response: "cancel";
@@ -104,8 +104,8 @@ template $GhosttyClipboardConfirmationDialog: Adw.AlertDialog {
       ]
 
       visible: bind template.can-remember;
-      title: _("Remember choice for this split");
-      subtitle: _("Reload configuration to show this prompt again");
+      title: C_("clipboard-confirm-dialog.remember", "Remember choice for this split");
+      subtitle: C_("clipboard-confirm-dialog.remember-hint", "Reload configuration to show this prompt again");
     }
   };
 }

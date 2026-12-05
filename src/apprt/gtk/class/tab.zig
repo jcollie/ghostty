@@ -11,6 +11,7 @@ const apprt = @import("../../../apprt.zig");
 const CoreSurface = @import("../../../Surface.zig");
 const ext = @import("../ext.zig");
 const gresource = @import("../build/gresource.zig");
+const ui_i18n = @import("../ui_i18n.zig");
 const Common = @import("../class.zig").Common;
 const Config = @import("config.zig").Config;
 const Application = @import("application.zig").Application;
@@ -581,7 +582,7 @@ pub const Tab = extern struct {
         fn init(class: *Class) callconv(.c) void {
             gobject.ext.ensureType(SplitTree);
             gobject.ext.ensureType(Surface);
-            gtk.Widget.Class.setTemplateFromResource(
+            ui_i18n.setTemplateFromResource(
                 class.as(gtk.Widget.Class),
                 comptime gresource.blueprint(.{
                     .major = 1,

@@ -2,11 +2,11 @@ using Gtk 4.0;
 using Adw 1;
 
 template $GhosttyTabColorDialog: Adw.AlertDialog {
-  heading: _("Tab Color");
+  heading: C_("tab-color-dialog", "Tab Color");
   close-response: "cancel";
 
   responses [
-    cancel: _("Cancel"),
+    cancel: C_("tab-color-dialog.cancel", "Cancel"),
   ]
 
   extra-child: Box swatches {

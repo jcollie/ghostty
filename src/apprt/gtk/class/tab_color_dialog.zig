@@ -7,6 +7,7 @@ const gtk = @import("gtk");
 const i18n = @import("../../../os/main.zig").i18n;
 const ext = @import("../ext.zig");
 const gresource = @import("../build/gresource.zig");
+const ui_i18n = @import("../ui_i18n.zig");
 const Common = @import("../class.zig").Common;
 const Tab = @import("tab.zig").Tab;
 const TabColorSwatch = @import("tab_color_swatch.zig").TabColorSwatch;
@@ -176,7 +177,7 @@ pub const TabColorDialog = extern struct {
         fn init(class: *Class) callconv(.c) void {
             gobject.ext.ensureType(TabColorSwatch);
 
-            gtk.Widget.Class.setTemplateFromResource(
+            ui_i18n.setTemplateFromResource(
                 class.as(gtk.Widget.Class),
                 comptime gresource.blueprint(.{
                     .major = 1,

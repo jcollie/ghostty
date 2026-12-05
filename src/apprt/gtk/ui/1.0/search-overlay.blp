@@ -26,7 +26,7 @@ template $GhosttySearchOverlay: Adw.Bin {
       spacing: 6;
 
       SearchEntry search_entry {
-        placeholder-text: _("Find…");
+        placeholder-text: C_("search-overlay.placeholder", "Find…");
         width-chars: 20;
         hexpand: true;
         stop-search => $stop_search();
@@ -66,7 +66,7 @@ template $GhosttySearchOverlay: Adw.Bin {
 
         Button prev_button {
           icon-name: "go-up-symbolic";
-          tooltip-text: _("Previous Match");
+          tooltip-text: C_("search-overlay.previous", "Previous Match");
           clicked => $next_match();
 
           cursor: Gdk.Cursor {
@@ -76,7 +76,7 @@ template $GhosttySearchOverlay: Adw.Bin {
 
         Button next_button {
           icon-name: "go-down-symbolic";
-          tooltip-text: _("Next Match");
+          tooltip-text: C_("search-overlay.next", "Next Match");
           clicked => $previous_match();
 
           cursor: Gdk.Cursor {
@@ -87,7 +87,7 @@ template $GhosttySearchOverlay: Adw.Bin {
 
       Button close_button {
         icon-name: "window-close-symbolic";
-        tooltip-text: _("Close");
+        tooltip-text: C_("search-overlay.close", "Close");
         clicked => $stop_search();
 
         cursor: Gdk.Cursor {
