@@ -399,3 +399,25 @@ test "load, t and fmt in English" {
     defer testing.allocator.free(title);
     try testing.expectEqualStrings("Close Tab?", title);
 }
+
+test "load picks the user's language and falls back to English" {
+    const testing = std.testing;
+    if (catalog.translations.len == 0) return error.SkipZigTest;
+
+    var environ: std.process.Environ.Map = .init(testing.allocator);
+    defer environ.deinit();
+    try environ.put("LANG", "de_DE.UTF-8");
+
+    try load(testing.allocator, &environ);
+    defer unload();
+
+    const bundles = state.?.bundles;
+    try testing.expectEqualStrings("de", bundles[0].locale.tag());
+    try testing.expectEqualStrings("en-US", bundles[bundles.len - 1].locale.tag());
+
+    // The translation's own -app-name, isolated like any placeable.
+    try testing.expectEqualStrings(
+        "Über \u{2068}Ghostty\u{2069}",
+        t(.@"window-main-menu.about"),
+    );
+}
