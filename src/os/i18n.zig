@@ -56,6 +56,12 @@ pub fn sourceText(comptime id: Id) [:0]const u8 {
         @compileError("message '" ++ @tagName(id) ++ "' is not plain text in i18n/en-US.ftl");
 }
 
+/// The English of `id`, or null if the message is not plain text in the
+/// source catalog.
+pub fn english(id: Id) ?[:0]const u8 {
+    return catalog.source_text[@backingInt(id)];
+}
+
 /// The variables `id` refers to in the source catalog.
 pub fn variables(id: Id) []const []const u8 {
     return catalog.variables[@backingInt(id)];
@@ -151,7 +157,7 @@ pub fn unload() void {
 /// returns its identifier.
 pub fn t(id: Id) [:0]const u8 {
     const s = &(state orelse
-        return catalog.source_text[@backingInt(id)] orelse @tagName(id));
+        return english(id) orelse @tagName(id));
     if (s.strings[@backingInt(id)]) |string| return string;
     assert(false);
     return @tagName(id);

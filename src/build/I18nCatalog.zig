@@ -26,6 +26,16 @@ pub const dir = "i18n";
 /// The generated `catalog.zig`.
 output: std.Build.LazyPath,
 
+/// Checks the catalogs and the generator: every catalog is parsed and
+/// checked by zig-fluent's `fluent` tool, and every translation compared
+/// against the source catalog. Untranslated messages are fine; an unknown
+/// variable, a message or attribute the source catalog does not have, or
+/// anything that does not parse, is not.
+test_step: *std.Build.Step,
+
+/// Reports how complete each translation is.
+status_step: *std.Build.Step,
+
 /// Null when the `fluent` dependency has not been fetched yet; the build
 /// runner fetches it and runs the configure phase again.
 pub fn init(b: *std.Build, cfg: *const Config) !?I18nCatalog {
@@ -45,6 +55,59 @@ pub fn init(b: *std.Build, cfg: *const Config) !?I18nCatalog {
     });
     const run = b.addRunArtifact(exe);
     run.addFileArg(b.path(dir ++ "/" ++ source_locale ++ ".ftl"));
+
+    const tags = try translationTags(b);
+    const source_path = b.path(dir ++ "/" ++ source_locale ++ ".ftl");
+    const cli = fluent.artifact("fluent");
+
+    const test_step = b.step("test-i18n", "Check the translations in i18n/");
+    {
+        // --strict, so that a warning -- an obsolete message, a comment that
+        // is really text -- fails the check too.
+        const check = b.addRunArtifact(cli);
+        check.setName("fluent check");
+        check.addArgs(&.{ "check", "--strict" });
+        check.addFileArg(source_path);
+        test_step.dependOn(&check.step);
+
+        // One run per translation: given several files, `compare` reads
+        // them as one bundle.
+        for (tags) |tag| {
+            const compare = b.addRunArtifact(cli);
+            compare.setName(b.fmt("fluent compare {s}", .{tag}));
+            compare.addArgs(&.{
+                "compare",
+                "--strict",
+                "--ignore",
+                "missing-message",
+                "--ignore",
+                "missing-attribute",
+                "--ignore",
+                "missing-value",
+                "--reference",
+            });
+            compare.addFileArg(source_path);
+            compare.addFileArg(b.path(b.fmt("{s}/{s}.ftl", .{ dir, tag })));
+            test_step.dependOn(&compare.step);
+        }
+
+        const ids_test = b.addTest(.{ .name = "i18n-ids-test", .root_module = exe.root_module });
+        test_step.dependOn(&b.addRunArtifact(ids_test).step);
+    }
+
+    const status_step = b.step("i18n-status", "Report how complete each translation is");
+    {
+        const stats = b.addRunArtifact(cli);
+        stats.setName("fluent stats");
+        stats.addArgs(&.{ "stats", "--reference" });
+        stats.addFileArg(source_path);
+        for (tags) |tag| stats.addFileArg(b.path(b.fmt("{s}/{s}.ftl", .{ dir, tag })));
+        // It prints a report to be read, so it has to reach the terminal
+        // and run every time.
+        stats.stdio = .inherit;
+        stats.has_side_effects = true;
+        status_step.dependOn(&stats.step);
+    }
 
     const wf = b.addWriteFiles();
     _ = wf.addCopyFile(run.captureStdOut(.{}), "ids.zig");
@@ -82,7 +145,6 @@ pub fn init(b: *std.Build, cfg: *const Config) !?I18nCatalog {
     );
 
     if (cfg.i18n) {
-        const tags = try translationTags(b);
         for (tags) |tag| {
             const file = b.fmt("{s}.ftl", .{tag});
             _ = wf.addCopyFile(b.path(b.pathJoin(&.{ dir, file })), file);
@@ -94,7 +156,11 @@ pub fn init(b: *std.Build, cfg: *const Config) !?I18nCatalog {
     }
     try w.writeAll("};\n");
 
-    return .{ .output = wf.add("catalog.zig", try catalog.toOwnedSlice()) };
+    return .{
+        .output = wf.add("catalog.zig", try catalog.toOwnedSlice()),
+        .test_step = test_step,
+        .status_step = status_step,
+    };
 }
 
 /// Add the "i18n_catalog" import.

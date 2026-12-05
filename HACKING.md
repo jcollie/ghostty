@@ -29,13 +29,14 @@ Zig builds, so simply run `zig build` **without any `-Doptimize` flags**.
 There are many more build steps than just `zig build`, some of which are listed
 here:
 
-| Command                  | Description                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------- |
-| `zig build run`          | Runs Ghostty                                                                                       |
-| `zig build run-valgrind` | Runs Ghostty under Valgrind to [check for memory leaks](#checking-for-memory-leaks)                |
-| `zig build test`         | Runs unit tests (accepts `-Dtest-filter=<filter>` to only run tests whose name matches the filter) |
-| `zig build dist`         | Builds a source tarball                                                                            |
-| `zig build distcheck`    | Builds and validates a source tarball                                                              |
+| Command                  | Description                                                                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `zig build run`          | Runs Ghostty                                                                                                                |
+| `zig build run-valgrind` | Runs Ghostty under Valgrind to [check for memory leaks](#checking-for-memory-leaks)                                         |
+| `zig build test`         | Runs unit tests (accepts `-Dtest-filter=<filter>` to only run tests whose name matches the filter)                          |
+| `zig build i18n-status`  | Reports how complete each translation is (see the [Contributor's Guide on Localizing Ghostty](i18n/README_CONTRIBUTORS.md)) |
+| `zig build dist`         | Builds a source tarball                                                                                                     |
+| `zig build distcheck`    | Builds and validates a source tarball                                                                                       |
 
 ## Extra Dependencies
 

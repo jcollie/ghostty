@@ -68,6 +68,14 @@ At startup, `i18n.load` takes the languages the user asked for — from
 and from the operating system when those say nothing — and matches them
 against the embedded translations to make the locale chain.
 
+## Checks
+
+`zig build test`, and `zig build test-i18n` on its own, run zig-fluent's
+`fluent check` over the source catalog and `fluent compare` over each
+translation against it, with `--strict`. A test in `src/apprt/gtk/ui_i18n.zig`
+checks that every Blueprint string's English matches the source catalog's.
+`zig build i18n-status` tabulates how complete each translation is.
+
 ## The Nautilus extension
 
 `dist/linux/ghostty_nautilus.py` runs inside Nautilus, which has no Fluent, so
