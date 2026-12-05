@@ -7,6 +7,8 @@ const gtk = @import("gtk");
 
 const gresource = @import("../build/gresource.zig");
 const i18n = @import("../../../os/main.zig").i18n;
+const Application = @import("application.zig").Application;
+const Allocator = std.mem.Allocator;
 const ext = @import("../ext.zig");
 const Common = @import("../class.zig").Common;
 
@@ -114,7 +116,11 @@ pub const TitleDialog = extern struct {
         }
 
         // Set the title for the dialog
-        self.as(adw.AlertDialog).setHeading(priv.target.title());
+        const alloc = Application.default().allocator();
+        if (priv.target.title(alloc)) |title| {
+            defer alloc.free(title);
+            self.as(adw.AlertDialog).setHeading(title);
+        } else |err| log.warn("unable to format heading: {t}", .{err});
 
         // Show it. We could also just use virtual methods to bind to
         // response but this is pretty simple.
@@ -221,12 +227,11 @@ pub const Target = enum(c_int) {
     tab,
     window,
 
-    pub fn title(self: Target) [*:0]const u8 {
-        return switch (self) {
-            .surface => i18n._("Change Terminal Title"),
-            .tab => i18n._("Change Tab Title"),
-            .window => i18n._("Change Window Title"),
-        };
+    /// The dialog's heading. The caller owns the result.
+    pub fn title(self: Target, alloc: Allocator) Allocator.Error![:0]u8 {
+        return i18n.fmt(alloc, .@"title-dialog", &.{
+            .{ .name = "target", .value = .{ .string = @tagName(self) } },
+        });
     }
 
     pub const getGObjectType = gobject.ext.defineEnum(

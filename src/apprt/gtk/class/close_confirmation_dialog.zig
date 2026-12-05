@@ -5,6 +5,8 @@ const gtk = @import("gtk");
 
 const gresource = @import("../build/gresource.zig");
 const i18n = @import("../../../os/main.zig").i18n;
+const Application = @import("application.zig").Application;
+const Allocator = std.mem.Allocator;
 const Common = @import("../class.zig").Common;
 
 const log = std.log.scoped(.gtk_ghostty_close_confirmation_dialog);
@@ -83,8 +85,15 @@ pub const CloseConfirmationDialog = extern struct {
     pub fn present(self: *Self, parent: ?*gtk.Widget) void {
         // Setup our title/body text.
         const priv = self.private();
-        self.as(adw.AlertDialog).setHeading(priv.target.title());
-        self.as(adw.AlertDialog).setBody(priv.target.body());
+        const alloc = Application.default().allocator();
+        if (priv.target.title(alloc)) |title| {
+            defer alloc.free(title);
+            self.as(adw.AlertDialog).setHeading(title);
+        } else |err| log.warn("unable to format heading: {t}", .{err});
+        if (priv.target.body(alloc)) |body| {
+            defer alloc.free(body);
+            self.as(adw.AlertDialog).setBody(body);
+        } else |err| log.warn("unable to format body: {t}", .{err});
 
         // Show it
         self.as(adw.Dialog).present(parent);
@@ -178,22 +187,18 @@ pub const Target = enum(c_int) {
     window,
     surface,
 
-    pub fn title(self: Target) [*:0]const u8 {
-        return switch (self) {
-            .app => i18n._("Quit Ghostty?"),
-            .tab => i18n._("Close Tab?"),
-            .window => i18n._("Close Window?"),
-            .surface => i18n._("Close Split?"),
-        };
+    /// The dialog's heading. The caller owns the result.
+    pub fn title(self: Target, alloc: Allocator) Allocator.Error![:0]u8 {
+        return i18n.fmt(alloc, .@"close-confirm-dialog", &.{
+            .{ .name = "target", .value = .{ .string = @tagName(self) } },
+        });
     }
 
-    pub fn body(self: Target) [*:0]const u8 {
-        return switch (self) {
-            .app => i18n._("All terminal sessions will be terminated."),
-            .tab => i18n._("All terminal sessions in this tab will be terminated."),
-            .window => i18n._("All terminal sessions in this window will be terminated."),
-            .surface => i18n._("The currently running process in this split will be terminated."),
-        };
+    /// The dialog's body. The caller owns the result.
+    pub fn body(self: Target, alloc: Allocator) Allocator.Error![:0]u8 {
+        return i18n.fmt(alloc, .@"close-confirm-dialog.body", &.{
+            .{ .name = "target", .value = .{ .string = @tagName(self) } },
+        });
     }
 
     pub const getGObjectType = gobject.ext.defineEnum(

@@ -331,9 +331,7 @@ pub const ClipboardConfirmationDialog = extern struct {
         const box: *gtk.Box = .new(.vertical, 6);
         box.as(gtk.Widget).setValign(.center);
 
-        // TODO: mark this string for translation with i18n._() and
-        // regenerate the translation files.
-        const label: *gtk.Label = .new("No preview available");
+        const label: *gtk.Label = .new(i18n.t(.@"clipboard-confirm-dialog.no-preview"));
         box.append(label.as(gtk.Widget));
 
         const size = glib.formatSize(len);
@@ -385,16 +383,16 @@ pub const ClipboardConfirmationDialog = extern struct {
         const req = priv.request orelse return;
         switch (req.*) {
             .osc_52_write, .kitty_write => {
-                self.as(adw.AlertDialog).setHeading(i18n._("Authorize Clipboard Access"));
-                self.as(adw.AlertDialog).setBody(i18n._("An application is attempting to write to the clipboard. The current clipboard contents are shown below."));
+                self.as(adw.AlertDialog).setHeading(i18n.t(.@"clipboard-confirm-dialog"));
+                self.as(adw.AlertDialog).setBody(i18n.t(.@"clipboard-confirm-dialog.write-body"));
             },
             .osc_52_read, .kitty_read => {
-                self.as(adw.AlertDialog).setHeading(i18n._("Authorize Clipboard Access"));
-                self.as(adw.AlertDialog).setBody(i18n._("An application is attempting to read from the clipboard. The current clipboard contents are shown below."));
+                self.as(adw.AlertDialog).setHeading(i18n.t(.@"clipboard-confirm-dialog"));
+                self.as(adw.AlertDialog).setBody(i18n.t(.@"clipboard-confirm-dialog.read-body"));
             },
             .paste => {
-                self.as(adw.AlertDialog).setHeading(i18n._("Warning: Potentially Unsafe Paste"));
-                self.as(adw.AlertDialog).setBody(i18n._("Pasting this text into the terminal may be dangerous as it looks like some commands may be executed."));
+                self.as(adw.AlertDialog).setHeading(i18n.t(.@"clipboard-confirm-dialog.unsafe-paste-heading"));
+                self.as(adw.AlertDialog).setBody(i18n.t(.@"clipboard-confirm-dialog.unsafe-paste-body"));
             },
             .list => unreachable,
         }
@@ -405,13 +403,11 @@ pub const ClipboardConfirmationDialog = extern struct {
         // session grant for the password supplied by the program.
         switch (req.*) {
             .kitty_read, .kitty_write => {
-                // TODO: mark these strings for translation with
-                // i18n._() and regenerate the translation files.
                 priv.remember_choice.as(adw.PreferencesRow).setTitle(
-                    "Remember choice for this terminal session",
+                    i18n.t(.@"clipboard-confirm-dialog.remember-session"),
                 );
                 priv.remember_choice.as(adw.ActionRow).setSubtitle(
-                    "Future requests with the same token will be allowed",
+                    i18n.t(.@"clipboard-confirm-dialog.remember-session-hint"),
                 );
             },
             .osc_52_read, .osc_52_write, .paste => {},

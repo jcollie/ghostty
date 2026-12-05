@@ -161,14 +161,19 @@ pub export fn ghostty_info() Info {
     };
 }
 
-/// Translate a string maintained by libghostty into the current
-/// application language. This will return the same string (same pointer)
-/// if no translation is found, so the pointer must be stable through
-/// the function call.
+/// Look up a message in Ghostty's catalog, in the current application
+/// language. `id` is a message identifier from `i18n/en-US.ftl`, such as
+/// "window-main-menu.copy" for an attribute. The result is owned by
+/// libghostty and valid for as long as it is initialized.
 ///
-/// This should only be used for singular strings maintained by Ghostty.
-pub export fn ghostty_translate(msgid: [*:0]const u8) [*:0]const u8 {
-    return internal_os.i18n._(msgid);
+/// Only messages that take no arguments can be looked up. For an unknown
+/// identifier, or one whose message takes arguments, this returns `id`
+/// itself (the same pointer), so it must stay valid through the call.
+pub export fn ghostty_translate(id: [*:0]const u8) [*:0]const u8 {
+    const i18n = internal_os.i18n;
+    const message = std.meta.stringToEnum(i18n.Id, std.mem.span(id)) orelse return id;
+    if (i18n.variables(message).len != 0) return id;
+    return i18n.t(message);
 }
 
 /// Free a string allocated by Ghostty.

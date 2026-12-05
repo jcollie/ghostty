@@ -1232,21 +1232,30 @@ pub const Surface = extern struct {
 
         if (action.notify) notify: {
             const title_ = title: {
-                const exit_code = value.exit_code orelse break :title i18n._("Command Finished");
-                if (exit_code == 0) break :title i18n._("Command Succeeded");
-                break :title i18n._("Command Failed");
+                const exit_code = value.exit_code orelse break :title i18n.t(.@"command-finished-notification.finished");
+                if (exit_code == 0) break :title i18n.t(.@"command-finished-notification.succeeded");
+                break :title i18n.t(.@"command-finished-notification.failed");
             };
-            const title = std.mem.span(title_);
+            const title = title_;
             const body = body: {
-                const exit_code = value.exit_code orelse break :body alloc.printSentinel(
-                    "Command took {f}.",
+                var duration_buf: [64]u8 = undefined;
+                const duration = std.fmt.bufPrint(
+                    &duration_buf,
+                    "{f}",
                     .{value.duration.round(std.time.ns_per_ms)},
-                    0,
                 ) catch break :notify;
-                break :body alloc.printSentinel(
-                    "Command took {f} and exited with code {d}.",
-                    .{ value.duration.round(std.time.ns_per_ms), exit_code },
-                    0,
+                const exit_code = value.exit_code orelse break :body i18n.fmt(
+                    alloc,
+                    .@"command-finished-notification.body",
+                    &.{.{ .name = "duration", .value = .{ .string = duration } }},
+                ) catch break :notify;
+                break :body i18n.fmt(
+                    alloc,
+                    .@"command-finished-notification.body-with-code",
+                    &.{
+                        .{ .name = "duration", .value = .{ .string = duration } },
+                        .{ .name = "code", .value = .num(@floatFromInt(exit_code)) },
+                    },
                 ) catch break :notify;
             };
             defer alloc.free(body);

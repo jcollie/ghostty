@@ -61,18 +61,18 @@ pub const TabColorDialog = extern struct {
         var group: ?*gtk.ToggleButton = null;
         for (choices) |color| {
             const tooltip: [*:0]const u8 = if (color) |accent| switch (accent) {
-                .blue => i18n._("Blue"),
-                .teal => i18n._("Teal"),
-                .green => i18n._("Green"),
-                .yellow => i18n._("Yellow"),
-                .orange => i18n._("Orange"),
-                .red => i18n._("Red"),
-                .pink => i18n._("Pink"),
-                .purple => i18n._("Purple"),
-                .slate => i18n._("Slate"),
+                .blue => i18n.t(.@"tab-color-dialog.blue"),
+                .teal => i18n.t(.@"tab-color-dialog.teal"),
+                .green => i18n.t(.@"tab-color-dialog.green"),
+                .yellow => i18n.t(.@"tab-color-dialog.yellow"),
+                .orange => i18n.t(.@"tab-color-dialog.orange"),
+                .red => i18n.t(.@"tab-color-dialog.red"),
+                .pink => i18n.t(.@"tab-color-dialog.pink"),
+                .purple => i18n.t(.@"tab-color-dialog.purple"),
+                .slate => i18n.t(.@"tab-color-dialog.slate"),
                 // `choices` holds only the named accent colors.
                 _ => unreachable,
-            } else i18n._("None");
+            } else i18n.t(.@"tab-color-dialog.none");
 
             const swatch = TabColorSwatch.new(color);
             const button = gtk.ToggleButton.new();

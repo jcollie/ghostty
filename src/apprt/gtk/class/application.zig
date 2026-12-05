@@ -1770,9 +1770,9 @@ pub const Application = extern struct {
         const detail: [*:0]const u8 = detail: {
             if (failure.message[0] != 0) break :detail failure.message;
             break :detail if (failure.revoked)
-                i18n._("The keybind was revoked by the system.")
+                i18n.t(.@"global-keybind-unavailable.revoked")
             else
-                i18n._("The keybind was denied by the system.");
+                i18n.t(.@"global-keybind-unavailable.denied");
         };
 
         var body_buf: [512]u8 = undefined;
@@ -1784,7 +1784,7 @@ pub const Application = extern struct {
         ) catch return;
 
         Action.desktopNotification(self, .app, .{
-            .title = std.mem.span(i18n._("Global keybind unavailable")),
+            .title = i18n.t(.@"global-keybind-unavailable"),
             .body = body,
         });
     }
@@ -2175,11 +2175,11 @@ const Action = struct {
 
         const parent = ext.getAncestor(gtk.Window, surface.as(gtk.Widget));
         const dialog = gtk.FileChooserNative.new(
-            i18n._("Export Terminal IO Events"),
+            i18n.t(.@"export-io-events-dialog"),
             parent,
             .save,
-            i18n._("Export"),
-            i18n._("Cancel"),
+            i18n.t(.@"export-io-events-dialog.accept"),
+            i18n.t(.@"export-io-events-dialog.cancel"),
         );
         const chooser = dialog.as(gtk.FileChooser);
         chooser.setCreateFolders(1);
@@ -2677,11 +2677,9 @@ const Action = struct {
                     .direct = &.{ "/bin/sh", "-c", cmd },
                 };
 
-                const title = alloc.printSentinel(
-                    "{s} {s}",
-                    .{ i18n._("Editing configuration file"), path },
-                    0,
-                ) catch |err| t: {
+                const title = i18n.fmt(alloc, .@"config-editor-window-title", &.{
+                    .{ .name = "path", .value = .{ .string = path } },
+                }) catch |err| t: {
                     log.warn("unable to format title: {t}", .{err});
                     break :t null;
                 };
