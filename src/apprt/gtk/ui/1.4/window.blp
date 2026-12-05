@@ -58,8 +58,8 @@ template $GhosttyWindow: Adw.ApplicationWindow {
         Adw.SplitButton {
           clicked => $new_tab();
           icon-name: "tab-new-symbolic";
-          tooltip-text: _("New Tab");
-          dropdown-tooltip: _("New Split");
+          tooltip-text: C_("window-header.new-tab", "New Tab");
+          dropdown-tooltip: C_("window-header.new-split", "New Split");
           menu-model: split_menu;
           can-focus: false;
           focus-on-click: false;
@@ -69,7 +69,7 @@ template $GhosttyWindow: Adw.ApplicationWindow {
         Gtk.Box {
           Gtk.ToggleButton {
             icon-name: "view-grid-symbolic";
-            tooltip-text: _("View Open Tabs");
+            tooltip-text: C_("window-header.view-open-tabs", "View Open Tabs");
             active: bind tab_overview.open bidirectional;
             can-focus: false;
             focus-on-click: false;
@@ -79,7 +79,7 @@ template $GhosttyWindow: Adw.ApplicationWindow {
             notify::active => $notify_menu_active();
             icon-name: "open-menu-symbolic";
             menu-model: main_menu;
-            tooltip-text: _("Main Menu");
+            tooltip-text: C_("window-header.main-menu", "Main Menu");
             can-focus: false;
           }
         }
@@ -109,8 +109,8 @@ template $GhosttyWindow: Adw.ApplicationWindow {
 
             clicked => $new_tab();
             icon-name: "tab-new-symbolic";
-            tooltip-text: _("New Tab");
-            dropdown-tooltip: _("New Split");
+            tooltip-text: C_("window-header.new-tab", "New Tab");
+            dropdown-tooltip: C_("window-header.new-split", "New Split");
             menu-model: split_menu;
             can-focus: false;
             focus-on-click: false;
@@ -128,7 +128,7 @@ template $GhosttyWindow: Adw.ApplicationWindow {
             ]
 
             icon-name: "view-grid-symbolic";
-            tooltip-text: _("View Open Tabs");
+            tooltip-text: C_("window-header.view-open-tabs", "View Open Tabs");
             active: bind tab_overview.open bidirectional;
             can-focus: false;
             focus-on-click: false;
@@ -142,7 +142,7 @@ template $GhosttyWindow: Adw.ApplicationWindow {
             notify::active => $notify_menu_active();
             icon-name: "open-menu-symbolic";
             menu-model: main_menu;
-            tooltip-text: _("Main Menu");
+            tooltip-text: C_("window-header.main-menu", "Main Menu");
             can-focus: false;
           }
 
@@ -179,22 +179,22 @@ template $GhosttyWindow: Adw.ApplicationWindow {
 
 menu split_menu {
   item {
-    label: _("Split Up");
+    label: C_("window-split-menu.split-up", "Split Up");
     action: "win.split-up";
   }
 
   item {
-    label: _("Split Down");
+    label: C_("window-split-menu.split-down", "Split Down");
     action: "win.split-down";
   }
 
   item {
-    label: _("Split Left");
+    label: C_("window-split-menu.split-left", "Split Left");
     action: "win.split-left";
   }
 
   item {
-    label: _("Split Right");
+    label: C_("window-split-menu.split-right", "Split Right");
     action: "win.split-right";
   }
 }
@@ -202,46 +202,46 @@ menu split_menu {
 menu main_menu {
   section {
     item {
-      label: _("Copy");
+      label: C_("window-main-menu.copy", "Copy");
       action: "win.copy";
     }
 
     item {
-      label: _("Paste");
+      label: C_("window-main-menu.paste", "Paste");
       action: "win.paste";
     }
   }
 
   section {
     item {
-      label: _("Change Window Title…");
+      label: C_("window-main-menu.change-window-title", "Change Window Title…");
       action: "win.prompt-window-title";
     }
 
     item {
-      label: _("New Window");
+      label: C_("window-main-menu.new-window", "New Window");
       action: "win.new-window";
     }
 
     item {
-      label: _("Close Window");
+      label: C_("window-main-menu.close-window", "Close Window");
       action: "win.close";
     }
   }
 
   section {
     item {
-      label: _("Change Tab Title…");
+      label: C_("window-main-menu.change-tab-title", "Change Tab Title…");
       action: "win.prompt-tab-title";
     }
 
     item {
-      label: _("New Tab");
+      label: C_("window-main-menu.new-tab", "New Tab");
       action: "win.new-tab";
     }
 
     item {
-      label: _("Close Tab");
+      label: C_("window-main-menu.close-tab", "Close Tab");
       action: "win.close-tab";
       target: "this";
     }
@@ -249,30 +249,30 @@ menu main_menu {
 
   section {
     submenu {
-      label: _("Split");
+      label: C_("window-main-menu.split", "Split");
 
       item {
-        label: _("Change Title…");
+        label: C_("window-main-menu.change-title", "Change Title…");
         action: "win.prompt-surface-title";
       }
 
       item {
-        label: _("Split Up");
+        label: C_("window-main-menu.split-up", "Split Up");
         action: "win.split-up";
       }
 
       item {
-        label: _("Split Down");
+        label: C_("window-main-menu.split-down", "Split Down");
         action: "win.split-down";
       }
 
       item {
-        label: _("Split Left");
+        label: C_("window-main-menu.split-left", "Split Left");
         action: "win.split-left";
       }
 
       item {
-        label: _("Split Right");
+        label: C_("window-main-menu.split-right", "Split Right");
         action: "win.split-right";
       }
     }
@@ -280,44 +280,44 @@ menu main_menu {
 
   section {
     item {
-      label: _("Clear");
+      label: C_("window-main-menu.clear", "Clear");
       action: "win.clear";
     }
 
     item {
-      label: _("Reset");
+      label: C_("window-main-menu.reset", "Reset");
       action: "win.reset";
     }
   }
 
   section {
     item {
-      label: _("Command Palette");
+      label: C_("window-main-menu.command-palette", "Command Palette");
       action: "win.toggle-command-palette";
     }
 
     item {
-      label: _("Terminal Inspector");
+      label: C_("window-main-menu.terminal-inspector", "Terminal Inspector");
       action: "win.toggle-inspector";
     }
 
     submenu {
-      label: _("Config");
+      label: C_("window-main-menu.config", "Config");
 
       item {
-        label: _("Open Configuration in OS Editor");
+        label: C_("window-main-menu.open-config", "Open Configuration in OS Editor");
         action: "app.open-config";
         target: "os-open";
       }
 
       item {
-        label: _("Open Configuration in New Window");
+        label: C_("window-main-menu.open-config-new-window", "Open Configuration in New Window");
         action: "app.open-config";
         target: "new-window";
       }
 
       item {
-        label: _("Reload Configuration");
+        label: C_("window-main-menu.reload-config", "Reload Configuration");
         action: "app.reload-config";
       }
     }
@@ -325,12 +325,12 @@ menu main_menu {
 
   section {
     item {
-      label: _("About Ghostty");
+      label: C_("window-main-menu.about", "About Ghostty");
       action: "win.about";
     }
 
     item {
-      label: _("Quit");
+      label: C_("window-main-menu.quit", "Quit");
       action: "app.quit";
     }
   }
@@ -338,12 +338,12 @@ menu main_menu {
 
 menu tab_context_menu {
   item {
-    label: _("Change Tab Title…");
+    label: C_("window-tab-menu.change-tab-title", "Change Tab Title…");
     action: "win.prompt-context-tab-title";
   }
 
   item {
-    label: _("Change Tab Color…");
+    label: C_("window-tab-menu.change-tab-color", "Change Tab Color…");
     action: "win.prompt-context-tab-color";
   }
 }

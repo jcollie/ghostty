@@ -5,6 +5,7 @@ const gtk = @import("gtk");
 const gtk_version = @import("../gtk_version.zig");
 
 const gresource = @import("../build/gresource.zig");
+const ui_i18n = @import("../ui_i18n.zig");
 const Common = @import("../class.zig").Common;
 const Surface = @import("surface.zig").Surface;
 const Config = @import("config.zig").Config;
@@ -213,7 +214,7 @@ pub const SurfaceScrolledWindow = extern struct {
         pub const Instance = Self;
 
         fn init(class: *Class) callconv(.c) void {
-            gtk.Widget.Class.setTemplateFromResource(
+            ui_i18n.setTemplateFromResource(
                 class.as(gtk.Widget.Class),
                 comptime gresource.blueprint(.{
                     .major = 1,

@@ -3,8 +3,8 @@ using Adw 1;
 
 Adw.StatusPage error_page {
   icon-name: "computer-fail-symbolic";
-  title: _("Oh, no.");
-  description: _("Unable to acquire an OpenGL context for rendering.");
+  title: C_("surface-error-page", "Oh, no.");
+  description: C_("surface-error-page.description", "Unable to acquire an OpenGL context for rendering.");
 
   child: LinkButton {
     label: "https://ghostty.org/docs/help/gtk-opengl-context";
@@ -87,7 +87,8 @@ Overlay terminal_page {
       // TODO: the tooltip doesn't actually work, but keep it here for now so
       // that we can get the tooltip text translated.
       has-tooltip: true;
-      tooltip-text: _(
+      tooltip-text: C_(
+        "surface-read-only.tooltip",
         "This terminal is in read-only mode. You can still view, select, and scroll through the content, but no input events will be sent to the running application."
       );
       halign: end;
@@ -99,7 +100,7 @@ Overlay terminal_page {
       }
 
       Label {
-        label: _("Read-only");
+        label: C_("surface-read-only", "Read-only");
       }
     }
   }
@@ -332,107 +333,107 @@ IMMulticontext im_context {
 menu context_menu_model {
   section {
     item {
-      label: _("Copy");
+      label: C_("surface-context-menu.copy", "Copy");
       action: "win.copy";
     }
 
     item {
-      label: _("Paste");
+      label: C_("surface-context-menu.paste", "Paste");
       action: "win.paste";
     }
 
     item {
-      label: _("Notify on Next Command Finish");
+      label: C_("surface-context-menu.notify-on-next-command-finish", "Notify on Next Command Finish");
       action: "surface.notify-on-next-command-finish";
     }
   }
 
   section {
     item {
-      label: _("Clear");
+      label: C_("surface-context-menu.clear", "Clear");
       action: "win.clear";
     }
 
     item {
-      label: _("Reset");
+      label: C_("surface-context-menu.reset", "Reset");
       action: "win.reset";
     }
   }
 
   section {
     submenu {
-      label: _("Split");
+      label: C_("surface-context-menu.split", "Split");
 
       item {
-        label: _("Change Title…");
+        label: C_("surface-context-menu.change-title", "Change Title…");
         action: "surface.prompt-title";
       }
 
       item {
-        label: _("Split Up");
+        label: C_("surface-context-menu.split-up", "Split Up");
         action: "split-tree.new-split";
         target: "up";
       }
 
       item {
-        label: _("Split Down");
+        label: C_("surface-context-menu.split-down", "Split Down");
         action: "split-tree.new-split";
         target: "down";
       }
 
       item {
-        label: _("Split Left");
+        label: C_("surface-context-menu.split-left", "Split Left");
         action: "split-tree.new-split";
         target: "left";
       }
 
       item {
-        label: _("Split Right");
+        label: C_("surface-context-menu.split-right", "Split Right");
         action: "split-tree.new-split";
         target: "right";
       }
 
       item {
-        label: _("Close Split");
+        label: C_("surface-context-menu.close-split", "Close Split");
         action: "split-tree.close-split";
       }
     }
 
     submenu {
-      label: _("Tab");
+      label: C_("surface-context-menu.tab", "Tab");
 
       item {
-        label: _("Change Tab Title…");
+        label: C_("surface-context-menu.change-tab-title", "Change Tab Title…");
         action: "tab.prompt-tab-title";
       }
 
       item {
-        label: _("New Tab");
+        label: C_("surface-context-menu.new-tab", "New Tab");
         action: "win.new-tab";
       }
 
       item {
-        label: _("Close Tab");
+        label: C_("surface-context-menu.close-tab", "Close Tab");
         action: "tab.close";
         target: "this";
       }
     }
 
     submenu {
-      label: _("Window");
+      label: C_("surface-context-menu.window", "Window");
 
       item {
-        label: _("Change Window Title…");
+        label: C_("surface-context-menu.change-window-title", "Change Window Title…");
         action: "win.prompt-window-title";
       }
 
       item {
-        label: _("New Window");
+        label: C_("surface-context-menu.new-window", "New Window");
         action: "win.new-window";
       }
 
       item {
-        label: _("Close Window");
+        label: C_("surface-context-menu.close-window", "Close Window");
         action: "win.close";
       }
     }
@@ -440,22 +441,22 @@ menu context_menu_model {
 
   section {
     submenu {
-      label: _("Config");
+      label: C_("surface-context-menu.config", "Config");
 
       item {
-        label: _("Open Configuration in OS Editor");
+        label: C_("surface-context-menu.open-config", "Open Configuration in OS Editor");
         action: "app.open-config";
         target: "os-open";
       }
 
       item {
-        label: _("Open Configuration in New Window");
+        label: C_("surface-context-menu.open-config-new-window", "Open Configuration in New Window");
         action: "app.open-config";
         target: "new-window";
       }
 
       item {
-        label: _("Reload Configuration");
+        label: C_("surface-context-menu.reload-config", "Reload Configuration");
         action: "app.reload-config";
       }
     }

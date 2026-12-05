@@ -2,14 +2,15 @@ using Gtk 4.0;
 using Adw 1;
 
 template $GhosttyConfigErrorsDialog: Adw.AlertDialog {
-  heading: _("Configuration Errors");
-  body: _(
+  heading: C_("config-errors-dialog", "Configuration Errors");
+  body: C_(
+    "config-errors-dialog.body",
     "One or more configuration errors were found. Please review the errors below, and either reload your configuration or ignore these errors."
   );
 
   responses [
-    ignore: _("Ignore"),
-    reload: _("Reload Configuration") suggested,
+    ignore: C_("config-errors-dialog.ignore", "Ignore"),
+    reload: C_("config-errors-dialog.reload", "Reload Configuration") suggested,
   ]
 
   extra-child: ScrolledWindow {

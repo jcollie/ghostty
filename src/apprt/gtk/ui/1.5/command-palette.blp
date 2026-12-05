@@ -15,7 +15,7 @@ Adw.Dialog dialog {
       [title]
       Gtk.SearchEntry search {
         hexpand: true;
-        placeholder-text: _("Execute a command…");
+        placeholder-text: C_("command-palette.placeholder", "Execute a command…");
         stop-search => $search_stopped();
         activate => $search_activated();
 

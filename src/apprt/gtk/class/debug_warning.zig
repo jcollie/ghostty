@@ -3,6 +3,7 @@ const gobject = @import("gobject");
 const gtk = @import("gtk");
 
 const gresource = @import("../build/gresource.zig");
+const ui_i18n = @import("../ui_i18n.zig");
 const Common = @import("../class.zig").Common;
 
 /// Debug warning banner.
@@ -33,7 +34,7 @@ pub const DebugWarning = extern struct {
         pub const Instance = Self;
 
         fn init(class: *Class) callconv(.c) void {
-            gtk.Widget.Class.setTemplateFromResource(
+            ui_i18n.setTemplateFromResource(
                 class.as(gtk.Widget.Class),
                 comptime gresource.blueprint(.{
                     .major = 1,

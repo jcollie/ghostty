@@ -10,6 +10,7 @@ const gtk = @import("gtk");
 const input = @import("../../../input.zig");
 const i18n = @import("../../../os/main.zig").i18n;
 const gresource = @import("../build/gresource.zig");
+const ui_i18n = @import("../ui_i18n.zig");
 const key = @import("../key.zig");
 const WeakRef = @import("../weak_ref.zig").WeakRef;
 const Common = @import("../class.zig").Common;
@@ -374,7 +375,7 @@ pub const CommandPalette = extern struct {
 
         fn init(class: *Class) callconv(.c) void {
             gobject.ext.ensureType(Command);
-            gtk.Widget.Class.setTemplateFromResource(
+            ui_i18n.setTemplateFromResource(
                 class.as(gtk.Widget.Class),
                 comptime gresource.blueprint(.{
                     .major = 1,
