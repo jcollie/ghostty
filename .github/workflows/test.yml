@@ -135,7 +135,6 @@ jobs:
       - alejandra
       - typos
       - shellcheck
-      - translations
       - blueprint-compiler
       - test-pkg-linux
       - test-debian-13
@@ -3083,42 +3082,6 @@ jobs:
             --color=always \
             --severity=warning \
             $(find . \( -name "*.sh" -o -name "*.bash" \) -type f ! -path "./zig-out/*" ! -path "./macos/build/*" ! -path "./.git/*" | sort)
-
-  translations:
-    if: github.repository == 'ghostty-org/ghostty' && needs.skip.outputs.skip != 'true'
-    needs: skip
-    runs-on: namespace-profile-ghostty-xsm
-    timeout-minutes: 60
-    env:
-      ZIG_LOCAL_CACHE_DIR: /zig/local-cache
-      ZIG_GLOBAL_CACHE_DIR: /zig/global-cache
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Setup Cache
-        uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
-        with:
-          path: |
-            /nix
-            /zig
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-        with:
-          nix_path: nixpkgs=channel:nixos-unstable
-          extra_nix_config: |
-            connect-timeout = 60
-            download-attempts = 10
-            accept-flake-config = true
-      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
-        with:
-          name: ghostty
-          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
-          skipPush: true
-          useDaemon: false # sometimes fails on short jobs
-
-      - name: Fetch the Nix dev shell
-        uses: ./.github/actions/nix-develop-prefetch
-
-      - name: check translations
-        run: nix develop -c .github/scripts/check-translations.sh
 
   blueprint-compiler:
     if: github.repository == 'ghostty-org/ghostty' && needs.skip.outputs.skip != 'true' && needs.skip.outputs.blueprints == 'true'

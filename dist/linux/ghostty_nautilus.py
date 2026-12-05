@@ -21,7 +21,7 @@ from pathlib import Path
 import gettext
 from gi.repository import Nautilus, GObject, Gio
 
-DOMAIN = "com.mitchellh.ghostty"
+DOMAIN = "com.mitchellh.ghostty.nautilus"
 locale_dir = Path(__file__).absolute().parents[2] / "locale"
 _ = gettext.translation(DOMAIN, locale_dir, fallback=True).gettext
 

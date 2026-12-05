@@ -219,12 +219,7 @@ pub fn init(opts: InitOpts) !void {
     self.resources_dir = try apprt.runtime.resourcesDir(self.alloc);
     errdefer self.resources_dir.deinit(self.alloc);
 
-    // Setup i18n
-    if (self.resources_dir.app()) |v| internal_os.i18n.init(v) catch |err| {
-        std.log.warn("failed to init i18n, translations will not be available err={}", .{err});
-    };
-
-    // Choose the user's language for the Fluent catalogs. This reads the
+    // Choose the user's language for the translations. This reads the
     // environment as ensureLocale left it.
     {
         var environ_map = try self.environ.createMap(self.alloc);

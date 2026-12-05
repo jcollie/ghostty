@@ -4,7 +4,7 @@ const assert = @import("../quirks.zig").inlineAssert;
 const macos = @import("macos");
 const objc = @import("objc");
 const internal_os = @import("main.zig");
-const i18n = internal_os.i18n;
+const fluent = @import("fluent");
 
 const log = std.log.scoped(.os_locale);
 
@@ -162,7 +162,7 @@ fn setLangFromCocoa() void {
 ///
 /// To further complicate things, Apple reports the languages in BCP-47
 /// format which is not compatible with gettext's POSIX locale format so
-/// we have to canonicalize them.
+/// we have to convert them.
 fn preferredLanguageFromCocoa(
     buf: []u8,
     NSLocale: objc.Class,
@@ -189,19 +189,20 @@ fn preferredLanguageFromCocoa(
             continue;
         };
 
+        // Apple languages are in BCP-47 format.
+        const locale = fluent.Locale.parse(c_str) catch {
+            log.warn("ignoring unparseable preferred language={s}", .{c_str});
+            continue;
+        };
+
         // Append our separator if we have any previous languages
         if (writer.end > 0) {
             _ = writer.writeByte(':') catch
                 return error.NoSpaceLeft;
         }
 
-        // Apple languages are in BCP-47 format, and we need to
-        // canonicalize them to the POSIX format.
-        const canon = try i18n.canonicalizeLocale(
-            writer.buffer[writer.end..],
-            c_str,
-        );
-        writer.end += canon.len;
+        // Write it in the POSIX format.
+        fluent.posix.formatName(locale, &writer) catch return error.NoSpaceLeft;
 
         // The canonicalized locale never contains the encoding and
         // all of our translations require UTF-8 so we add that.

@@ -1,5 +1,5 @@
 git+https://git.jcollie.dev/jeff/zig-datetime.git#7c6f2d07e5425377c6e65a5d08fd4ad49c56b8ec
-git+https://git.jcollie.dev/jeff/zig-fluent.git#4fc5ca754fc060a7691aa5d821814f1b4f12e1c4
+git+https://git.jcollie.dev/jeff/zig-fluent.git#bc976ac3c1af0697b86f0e4cb8ee54b6b4ee1d91
 https://deps.files.ghostty.org/DearBindings_v0.17_ImGui_v1.92.5-docking.tar.gz
 https://deps.files.ghostty.org/JetBrainsMono-2.304.tar.gz
 https://deps.files.ghostty.org/N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI.tar.gz
@@ -9,7 +9,6 @@ https://deps.files.ghostty.org/NerdFontsSymbolsOnly-3.4.0.tar.gz
 https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz
 https://deps.files.ghostty.org/breakpad-b99f444ba5f6b98cac261cbb391d8766b34a5918.tar.gz
 https://deps.files.ghostty.org/freetype-1220b81f6ecfb3fd222f76cf9106fecfa6554ab07ec7fdc4124b9bb063ae2adf969d.tar.gz
-https://deps.files.ghostty.org/gettext-0.24.tar.gz
 https://deps.files.ghostty.org/ghostty-themes-release-20261204-190047-9ad0646.tgz
 https://deps.files.ghostty.org/glslang-12201278a1a05c0ce0b6eb6026c65cd3e9247aa041b1c260324bf29cee559dd23ba1.tar.gz
 https://deps.files.ghostty.org/gobject-2026-10-02-38-1.tar.zst

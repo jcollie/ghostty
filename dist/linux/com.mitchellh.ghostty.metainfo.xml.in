@@ -8,7 +8,7 @@
   <url type="bugtracker">https://github.com/ghostty-org/ghostty/discussions</url>
   <url type="contact">https://ghostty.org/docs/help</url>
   <url type="contribute">https://github.com/ghostty-org/ghostty/blob/main/CONTRIBUTING.md</url>
-  <url type="translate">https://github.com/ghostty-org/ghostty/blob/main/po/README_TRANSLATORS.md</url>
+  <url type="translate">https://github.com/ghostty-org/ghostty/blob/main/i18n/README_TRANSLATORS.md</url>
   <url type="vcs-browser">https://github.com/ghostty-org/ghostty</url>
   <summary>Ghostty is a fast, feature-rich, and cross-platform terminal emulator</summary>
   <metadata_license>MIT</metadata_license>
@@ -38,7 +38,6 @@
     -->
     <display_length compare="ge">360</display_length>
   </requires>
-  <translation type="gettext">com.mitchellh.ghostty</translation>
 
   <!--
     TODO: Generate manifest location data.

@@ -1255,7 +1255,7 @@ pub const Surface = extern struct {
                     .@"command-finished-notification.body-with-code",
                     &.{
                         .{ .name = "duration", .value = .{ .string = duration } },
-                        .{ .name = "code", .value = .num(@floatFromInt(exit_code)) },
+                        .{ .name = "code", .value = .int(exit_code) },
                     },
                 ) catch break :notify;
             };

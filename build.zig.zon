@@ -38,8 +38,8 @@
         },
         .fluent = .{
             // jcollie/zig-fluent
-            .url = "git+https://git.jcollie.dev/jeff/zig-fluent.git#4fc5ca754fc060a7691aa5d821814f1b4f12e1c4",
-            .hash = "fluent-0.2.0-N_WW89VxdADdQHwk_GyLm6lOgG5yazwKiwbaVa8whb-V",
+            .url = "git+https://git.jcollie.dev/jeff/zig-fluent.git#bc976ac3c1af0697b86f0e4cb8ee54b6b4ee1d91",
+            .hash = "fluent-0.3.0-N_WW88N3dQACDOx6h3EkfETnZAa_7i8uSMvxPmhNtP-r",
             .lazy = true,
         },
         .vaxis = .{
@@ -149,7 +149,6 @@
         .gtk4_layer_shell = .{ .path = "./pkg/gtk4-layer-shell", .lazy = true },
         .harfbuzz = .{ .path = "./pkg/harfbuzz", .lazy = true },
         .highway = .{ .path = "./pkg/highway", .lazy = true },
-        .libintl = .{ .path = "./pkg/libintl", .lazy = true },
         .libpng = .{ .path = "./pkg/libpng", .lazy = true },
         .macos = .{ .path = "./pkg/macos", .lazy = true },
         .oniguruma = .{ .path = "./pkg/oniguruma", .lazy = true },

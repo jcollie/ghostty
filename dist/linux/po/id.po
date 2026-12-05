@@ -1,0 +1,24 @@
+# Indonesian translations for com.mitchellh.ghostty.nautilus package.
+# Copyright (C) 2025 Mitchell Hashimoto, Ghostty contributors
+# This file is distributed under the same license as the com.mitchellh.ghostty.nautilus package.
+# Satrio Bayu Aji <halosatrio@gmail.com>, 2026.
+# Mikail Muzakki <mikailmmuzakki@gmail.com>, 2026.
+# Jun <jun@clavinjune.dev>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: com.mitchellh.ghostty.nautilus\n"
+"Report-Msgid-Bugs-To: m@mitchellh.com\n"
+"POT-Creation-Date: 2026-11-21 21:09-0600\n"
+"PO-Revision-Date: 2026-11-24 22:00+0800\n"
+"Last-Translator: Jun <jun@clavinjune.dev>\n"
+"Language-Team: Indonesian <translation-team-id@lists.sourceforge.net>\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: dist/linux/ghostty_nautilus.py
+msgid "Open in Ghostty"
+msgstr "Buka di Ghostty"
