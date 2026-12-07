@@ -126,6 +126,17 @@ pub const Info = struct {
         }
     }
 
+    /// Dock any section detached on the last frame into a window of its
+    /// own. Call before the window `draw` is drawn in is begun.
+    pub fn dockDetached(self: *Info) void {
+        var buf: widgets.Buf = undefined;
+        self.misc_header.dockWindow(widgets.label(&buf, .@"inspector-terminal-misc.window"));
+        self.layout_header.dockWindow(widgets.label(&buf, .@"inspector-terminal-layout.window"));
+        self.mouse_header.dockWindow(widgets.label(&buf, .@"inspector-terminal-mouse.window"));
+        self.color_header.dockWindow(widgets.label(&buf, .@"inspector-terminal-color.window"));
+        self.modes_header.dockWindow(widgets.label(&buf, .@"inspector-terminal-modes.window"));
+    }
+
     fn drawOpen(self: *Info, t: *Terminal) void {
         var buf: widgets.Buf = undefined;
 
