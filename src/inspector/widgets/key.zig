@@ -3,6 +3,8 @@ const Allocator = std.mem.Allocator;
 const input = @import("../../input.zig");
 const CircBuf = @import("../../datastruct/main.zig").CircBuf;
 const cimgui = @import("dcimgui");
+const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 
 /// Circular buffer of key events.
 pub const EventRing = CircBuf(Event, undefined);
@@ -281,12 +283,12 @@ pub const Stream = struct {
         if (!open) return;
 
         if (self.events.empty()) {
-            cimgui.c.ImGui_Text("No recorded key events. Press a key with the " ++
-                "terminal focused to record it.");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-key-no-events"));
             return;
         }
 
-        if (cimgui.c.ImGui_Button("Clear")) {
+        var buf: widgets.Buf = undefined;
+        if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-key-clear"))) {
             var it = self.events.iterator(.forward);
             while (it.next()) |v| v.deinit(alloc);
             self.events.clear();
@@ -303,12 +305,12 @@ pub const Stream = struct {
         defer cimgui.c.ImGui_EndTable();
 
         cimgui.c.ImGui_TableSetupScrollFreeze(0, 1);
-        cimgui.c.ImGui_TableSetupColumnEx("Action", cimgui.c.ImGuiTableColumnFlags_WidthFixed, 80, 0);
-        cimgui.c.ImGui_TableSetupColumnEx("Key", cimgui.c.ImGuiTableColumnFlags_WidthFixed, 160, 0);
-        cimgui.c.ImGui_TableSetupColumnEx("Mods", cimgui.c.ImGuiTableColumnFlags_WidthFixed, 150, 0);
+        cimgui.c.ImGui_TableSetupColumnEx(i18n.t(.@"inspector-key-events.action"), cimgui.c.ImGuiTableColumnFlags_WidthFixed, 80, 0);
+        cimgui.c.ImGui_TableSetupColumnEx(i18n.t(.@"inspector-key-events.key"), cimgui.c.ImGuiTableColumnFlags_WidthFixed, 160, 0);
+        cimgui.c.ImGui_TableSetupColumnEx(i18n.t(.@"inspector-key-events.mods"), cimgui.c.ImGuiTableColumnFlags_WidthFixed, 150, 0);
         cimgui.c.ImGui_TableSetupColumnEx("UTF-8", cimgui.c.ImGuiTableColumnFlags_WidthFixed, 80, 0);
-        cimgui.c.ImGui_TableSetupColumnEx("PTY Encoding", cimgui.c.ImGuiTableColumnFlags_WidthStretch, 0, 0);
-        cimgui.c.ImGui_TableSetupColumnEx("Binding", cimgui.c.ImGuiTableColumnFlags_WidthStretch, 0, 0);
+        cimgui.c.ImGui_TableSetupColumnEx(i18n.t(.@"inspector-key-events.pty-encoding"), cimgui.c.ImGuiTableColumnFlags_WidthStretch, 0, 0);
+        cimgui.c.ImGui_TableSetupColumnEx(i18n.t(.@"inspector-key-events.binding"), cimgui.c.ImGuiTableColumnFlags_WidthStretch, 0, 0);
         cimgui.c.ImGui_TableHeadersRow();
 
         var it = self.events.iterator(.reverse);
@@ -351,7 +353,7 @@ pub const Stream = struct {
                 cimgui.c.ImGui_SameLine();
                 cimgui.c.ImGui_TextColored(.{ .x = 1.0, .y = 0.6, .z = 0.0, .w = 1.0 }, "*");
                 if (cimgui.c.ImGui_IsItemHovered(cimgui.c.ImGuiHoveredFlags_None)) {
-                    cimgui.c.ImGui_SetTooltip("Composing (dead key)");
+                    cimgui.c.ImGui_SetTooltip("%s", i18n.t(.@"inspector-key-composing.tooltip").ptr);
                 }
             }
 

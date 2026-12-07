@@ -206,6 +206,86 @@ pub fn name(self: DeferredFace, buf: []u8) ![]const u8 {
     return "";
 }
 
+/// A font file on disk, and which face within it.
+pub const File = struct {
+    path: [:0]const u8,
+    /// The face's index within the file, for a collection (`.ttc`).
+    index: u32,
+};
+
+/// The file this face would be loaded from, for something that reads font
+/// files itself rather than through `load` -- the inspector hands them to
+/// Dear ImGui. `buf` holds the path when the face does not already own one.
+/// Null when the face has no file, or the backend no discovery.
+pub fn file(self: DeferredFace, buf: []u8) ?File {
+    switch (options.backend) {
+        .freetype, .web_canvas => {},
+
+        .freetype_windows => if (self.win) |w| return .{
+            .path = w.path,
+            .index = std.math.cast(u32, w.face_index) orelse return null,
+        },
+
+        .fontconfig_freetype => if (self.fc) |fc| {
+            const path = fc.pattern.get(.file, 0) catch return null;
+            const index = fc.pattern.get(.index, 0) catch return null;
+            if (path != .string or index != .integer) return null;
+            return .{
+                .path = path.string,
+                .index = std.math.cast(u32, index.integer) orelse return null,
+            };
+        },
+
+        .coretext,
+        .coretext_freetype,
+        .coretext_harfbuzz,
+        .coretext_noshape,
+        => if (self.ct) |ct| return coreTextFile(ct.font, buf),
+    }
+
+    return null;
+}
+
+/// CoreText knows a font's file by URL, and does not say which face in it
+/// the font is: that has to be found by asking for every face in the file
+/// and matching the PostScript name.
+fn coreTextFile(ct_font: *macos.text.Font, buf: []u8) ?File {
+    const url = ct_font.copyAttribute(.url) orelse return null;
+    defer url.release();
+
+    const path = path: {
+        const encoded = url.copyPath() orelse return null;
+        defer encoded.release();
+        const blank = macos.foundation.String.createWithBytes("", .utf8, false) catch return null;
+        defer blank.release();
+        const decoded = macos.foundation.URL.createStringByReplacingPercentEscapes(
+            encoded,
+            blank,
+        ) catch return null;
+        defer decoded.release();
+        if (buf.len == 0) return null;
+        const path = decoded.cstring(buf[0 .. buf.len - 1], .utf8) orelse return null;
+        buf[path.len] = 0;
+        break :path buf[0..path.len :0];
+    };
+
+    const ps_name = ct_font.copyAttribute(.name) orelse return .{ .path = path, .index = 0 };
+    defer ps_name.release();
+    const faces = macos.text.createFontDescriptorsFromURL(url) orelse
+        return .{ .path = path, .index = 0 };
+    defer faces.release();
+    for (0..faces.getCount()) |i| {
+        const desc = faces.getValueAtIndex(macos.text.FontDescriptor, i);
+        const face_name = desc.copyAttribute(.name);
+        defer face_name.release();
+        if (face_name.compare(ps_name, .{}) == .equal) return .{
+            .path = path,
+            .index = std.math.cast(u32, i) orelse return null,
+        };
+    }
+    return .{ .path = path, .index = 0 };
+}
+
 /// Load the deferred font face. This does nothing if the face is loaded.
 pub fn load(
     self: *DeferredFace,

@@ -118,6 +118,20 @@ Guide](https://projectfluent.org/fluent/guide/terms.html) shows how.
 A translation that uses `{ -app-name }` must define it: terms are not shared
 between catalogs, and `zig build test-i18n` reports one that is missing.
 
+### The inspector
+
+The messages whose identifiers start with `inspector-` belong to the terminal
+inspector, a developer tool, like a web browser's, for looking at a
+terminal's state. Translate them last, if at all. Its readers compare what it
+shows with specifications and with Ghostty's source code, so the names from
+those are not in the catalog and stay in English: escape sequences (`OSC 8`,
+`DECSET`), modes, key and event names, and Ghostty's own types (`PageList`).
+Keep any such name that appears inside a message as it is.
+
+The inspector draws its own text, with a font of its own, and finds a system
+font for any character that font lacks; a translation into any script is
+shown, provided the system has a font for it.
+
 ### What you may leave out
 
 Anything. A message missing from a translation is shown in English, and the
