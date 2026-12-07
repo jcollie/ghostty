@@ -81,6 +81,7 @@ pub const Inspector = struct {
 
             // Terminal info window
             {
+                self.terminal_info.dockDetached();
                 const open = cimgui.c.ImGui_Begin(
                     Window.terminal.name(&buf),
                     null,
