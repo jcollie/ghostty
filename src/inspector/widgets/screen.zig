@@ -4,13 +4,20 @@ const assert = @import("../../quirks.zig").inlineAssert;
 const Allocator = std.mem.Allocator;
 const cimgui = @import("dcimgui");
 const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 const units = @import("../units.zig");
 const terminal = @import("../../terminal/main.zig");
 const stylepkg = @import("../../terminal/style.zig");
 
-/// Window names for the screen dockspace.
-const window_info = "Info";
-const window_cell = "Cell";
+/// Window names for the screen dockspace. Each is the same in `Begin` and in
+/// `DockBuilderDockWindow`, or the window would not dock. PageList is the
+/// name of Ghostty's type, so it is not translated.
+fn windowInfo(buf: *widgets.Buf) [:0]const u8 {
+    return widgets.label(buf, .@"inspector-screen-window-info");
+}
+fn windowCell(buf: *widgets.Buf) [:0]const u8 {
+    return widgets.label(buf, .@"inspector-screen-window-cell");
+}
 const window_pagelist = "PageList";
 
 /// Screen information inspector widget.
@@ -45,18 +52,19 @@ pub const Info = struct {
         _ = createDockSpace(dockspace_id);
 
         const screen = data.screen;
+        var buf: widgets.Buf = undefined;
 
         // Info window
         info: {
             defer cimgui.c.ImGui_End();
             if (!cimgui.c.ImGui_Begin(
-                window_info,
+                windowInfo(&buf),
                 null,
                 cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
             )) break :info;
 
             if (cimgui.c.ImGui_CollapsingHeader(
-                "Cursor",
+                widgets.label(&buf, .@"inspector-screen-cursor"),
                 cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
             )) {
                 cursorTable(&screen.cursor);
@@ -68,7 +76,7 @@ pub const Info = struct {
             }
 
             if (cimgui.c.ImGui_CollapsingHeader(
-                "Keyboard",
+                widgets.label(&buf, .@"inspector-screen-keyboard"),
                 cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
             )) keyboardTable(
                 screen,
@@ -76,17 +84,17 @@ pub const Info = struct {
             );
 
             if (cimgui.c.ImGui_CollapsingHeader(
-                "Semantic Prompt",
+                widgets.label(&buf, .@"inspector-screen-semantic-prompt"),
                 cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
             )) semanticPromptTable(&screen.semantic_prompt);
 
             if (cimgui.c.ImGui_CollapsingHeader(
-                "Kitty Graphics",
+                widgets.label(&buf, .@"inspector-screen-kitty-graphics"),
                 cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
             )) kittyGraphicsTable(&screen.kitty_images);
 
             if (cimgui.c.ImGui_CollapsingHeader(
-                "Other Screen State",
+                widgets.label(&buf, .@"inspector-screen-other-state"),
                 cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
             )) internalStateTable(screen);
         }
@@ -95,7 +103,7 @@ pub const Info = struct {
         cell: {
             defer cimgui.c.ImGui_End();
             if (!cimgui.c.ImGui_Begin(
-                window_cell,
+                windowCell(&buf),
                 null,
                 cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
             )) break :cell;
@@ -120,7 +128,8 @@ pub const Info = struct {
         if (data.key != data.active_key) {
             cimgui.c.ImGui_TextColored(
                 .{ .x = 1.0, .y = 0.8, .z = 0.0, .w = 1.0 },
-                "⚠ Viewing inactive screen",
+                "%s",
+                i18n.t(.@"inspector-screen-inactive-warning").ptr,
             );
             cimgui.c.ImGui_Separator();
         }
@@ -141,8 +150,9 @@ pub const Info = struct {
             ) == dockspace_id);
 
             // Dock windows into the space
-            cimgui.ImGui_DockBuilderDockWindow(window_info, dockspace_id);
-            cimgui.ImGui_DockBuilderDockWindow(window_cell, dockspace_id);
+            var buf: widgets.Buf = undefined;
+            cimgui.ImGui_DockBuilderDockWindow(windowInfo(&buf), dockspace_id);
+            cimgui.ImGui_DockBuilderDockWindow(windowCell(&buf), dockspace_id);
             cimgui.ImGui_DockBuilderDockWindow(window_pagelist, dockspace_id);
             cimgui.ImGui_DockBuilderFinish(dockspace_id);
         }
@@ -171,30 +181,30 @@ pub fn cursorTable(
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Position (x, y)");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-cursor.position"));
     cimgui.c.ImGui_SameLine();
-    widgets.helpMarker("The current cursor position in the terminal grid (0-indexed).");
+    widgets.helpMarker(i18n.t(.@"inspector-screen-cursor.position-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     cimgui.c.ImGui_Text("(%d, %d)", cursor.x, cursor.y);
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Hyperlink");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-cursor.hyperlink"));
     cimgui.c.ImGui_SameLine();
-    widgets.helpMarker("The active OSC8 hyperlink for newly printed characters.");
+    widgets.helpMarker(i18n.t(.@"inspector-screen-cursor.hyperlink-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     if (cursor.hyperlink) |link| {
         cimgui.c.ImGui_Text("%.*s", link.uri.len, link.uri.ptr);
     } else {
-        cimgui.c.ImGui_TextDisabled("(none)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-screen-cursor.hyperlink-none").ptr);
     }
 
     {
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Pending Wrap");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-cursor.pending-wrap"));
         cimgui.c.ImGui_SameLine();
-        widgets.helpMarker("The 'last column flag' (LCF). If set, the next character will force a soft-wrap to the next line.");
+        widgets.helpMarker(i18n.t(.@"inspector-screen-cursor.pending-wrap-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
         var value: bool = cursor.pending_wrap;
         _ = cimgui.c.ImGui_Checkbox("##pending_wrap", &value);
@@ -203,9 +213,9 @@ pub fn cursorTable(
     {
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Protected");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-cursor.protected"));
         cimgui.c.ImGui_SameLine();
-        widgets.helpMarker("If enabled, new characters will have the protected attribute set, preventing erasure by certain sequences.");
+        widgets.helpMarker(i18n.t(.@"inspector-screen-cursor.protected-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
         var value: bool = cursor.protected;
         _ = cimgui.c.ImGui_Checkbox("##protected", &value);
@@ -235,7 +245,7 @@ fn keyboardTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Mode");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-keyboard.mode"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -270,7 +280,7 @@ fn keyboardTable(
             cimgui.c.ImGui_TableNextRow();
             {
                 _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-                cimgui.c.ImGui_Text("Xterm modify keys");
+                cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-keyboard.xterm-modify-keys"));
             }
             {
                 _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -288,7 +298,7 @@ pub fn kittyGraphicsTable(
     kitty_images: *const terminal.kitty.graphics.ImageStorage,
 ) void {
     if (!kitty_images.enabled()) {
-        cimgui.c.ImGui_TextDisabled("(Kitty graphics are disabled)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-screen-kitty-graphics.disabled").ptr);
         return;
     }
 
@@ -299,33 +309,41 @@ pub fn kittyGraphicsTable(
     )) return;
     defer cimgui.c.ImGui_EndTable();
 
-    cimgui.c.ImGui_TableNextRow();
-    _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Memory Usage");
-    _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    cimgui.c.ImGui_Text("%d bytes (%d KiB)", kitty_images.total_bytes, units.toKibiBytes(kitty_images.total_bytes));
+    var buf: widgets.Buf = undefined;
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Memory Limit");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-kitty-graphics.memory-usage"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    cimgui.c.ImGui_Text("%d bytes (%d KiB)", kitty_images.total_limit, units.toKibiBytes(kitty_images.total_limit));
+    cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-screen-kitty-graphics.memory-usage-value", &.{
+        .{ .name = "bytes", .value = .int(kitty_images.total_bytes) },
+        .{ .name = "kib", .value = .int(units.toKibiBytes(kitty_images.total_bytes)) },
+    }));
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Image Count");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-kitty-graphics.memory-limit"));
+    _ = cimgui.c.ImGui_TableSetColumnIndex(1);
+    cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-screen-kitty-graphics.memory-limit-value", &.{
+        .{ .name = "bytes", .value = .int(kitty_images.total_limit) },
+        .{ .name = "kib", .value = .int(units.toKibiBytes(kitty_images.total_limit)) },
+    }));
+
+    cimgui.c.ImGui_TableNextRow();
+    _ = cimgui.c.ImGui_TableSetColumnIndex(0);
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-kitty-graphics.image-count"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     cimgui.c.ImGui_Text("%d", kitty_images.images.count());
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Placement Count");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-kitty-graphics.placement-count"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     cimgui.c.ImGui_Text("%d", kitty_images.placements.count());
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Image Loading");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-kitty-graphics.image-loading"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     cimgui.c.ImGui_Text("%s", if (kitty_images.loading != null) "true".ptr else "false".ptr);
 }
@@ -343,26 +361,30 @@ pub fn internalStateTable(
     )) return;
     defer cimgui.c.ImGui_EndTable();
 
-    cimgui.c.ImGui_TableNextRow();
-    _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Memory Usage");
-    _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    cimgui.c.ImGui_Text("%d bytes (%d KiB)", pages.page_size, units.toKibiBytes(pages.page_size));
+    var buf: widgets.Buf = undefined;
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Memory Limit");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-other-state.memory-usage"));
+    _ = cimgui.c.ImGui_TableSetColumnIndex(1);
+    cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-screen-other-state.memory-usage-value", &.{
+        .{ .name = "bytes", .value = .int(pages.page_size) },
+        .{ .name = "kib", .value = .int(units.toKibiBytes(pages.page_size)) },
+    }));
+
+    cimgui.c.ImGui_TableNextRow();
+    _ = cimgui.c.ImGui_TableSetColumnIndex(0);
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-other-state.memory-limit"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     const max_bytes = pages.limits.max(.bytes);
-    cimgui.c.ImGui_Text(
-        "%d bytes (%d KiB)",
-        max_bytes,
-        units.toKibiBytes(max_bytes),
-    );
+    cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-screen-other-state.memory-limit-value", &.{
+        .{ .name = "bytes", .value = .int(max_bytes) },
+        .{ .name = "kib", .value = .int(units.toKibiBytes(max_bytes)) },
+    }));
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Viewport Location");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-other-state.viewport-location"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     cimgui.c.ImGui_Text("%s", @tagName(pages.viewport).ptr);
 }
@@ -381,9 +403,9 @@ pub fn semanticPromptTable(
     {
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Seen");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-semantic-prompt.seen"));
         cimgui.c.ImGui_SameLine();
-        widgets.helpMarker("Whether any semantic prompt markers (OSC 133) have been seen in this screen.");
+        widgets.helpMarker(i18n.t(.@"inspector-screen-semantic-prompt.seen-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
         var value: bool = semantic_prompt.seen;
         _ = cimgui.c.ImGui_Checkbox("##seen", &value);
@@ -392,12 +414,12 @@ pub fn semanticPromptTable(
     {
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Click Handling");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-screen-semantic-prompt.click-handling"));
         cimgui.c.ImGui_SameLine();
-        widgets.helpMarker("How click events are handled in prompts. Set via 'cl' or 'click_events' options in OSC 133.");
+        widgets.helpMarker(i18n.t(.@"inspector-screen-semantic-prompt.click-handling-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
         switch (semantic_prompt.click) {
-            .none => cimgui.c.ImGui_TextDisabled("(none)"),
+            .none => cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-screen-semantic-prompt.click-handling-none").ptr),
             .click_events => |click_events| cimgui.c.ImGui_Text("click_events=%s", @tagName(click_events).ptr),
             .cl => |cl| cimgui.c.ImGui_Text("cl=%s", @tagName(cl).ptr),
         }

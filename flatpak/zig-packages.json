@@ -26,8 +26,8 @@
   {
     "type": "git",
     "url": "https://git.jcollie.dev/jeff/zig-fluent.git",
-    "commit": "bc976ac3c1af0697b86f0e4cb8ee54b6b4ee1d91",
-    "dest": "vendor/p/fluent-0.3.0-N_WW88N3dQACDOx6h3EkfETnZAa_7i8uSMvxPmhNtP-r"
+    "commit": "d021cd92510ddb93bfaecafddddbb1eb52873240",
+    "dest": "vendor/p/fluent-0.4.0-N_WW89CwdQCjiy677hbvo1YkWWlPkF4nW8TDdpVh0iu8"
   },
   {
     "type": "archive",

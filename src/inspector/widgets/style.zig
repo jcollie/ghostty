@@ -2,6 +2,7 @@ const std = @import("std");
 const cimgui = @import("dcimgui");
 const terminal = @import("../../terminal/main.zig");
 const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 
 /// Render a style as a table.
 pub fn table(
@@ -18,9 +19,9 @@ pub fn table(
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Foreground");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-style.foreground"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The foreground (text) color");
+            widgets.helpMarker(i18n.t(.@"inspector-style.foreground-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
             color("fg", st.fg_color, palette);
         }
@@ -28,9 +29,9 @@ pub fn table(
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Background");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-style.background"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The background (cell) color");
+            widgets.helpMarker(i18n.t(.@"inspector-style.background-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
             color("bg", st.bg_color, palette);
         }
@@ -38,21 +39,23 @@ pub fn table(
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Underline");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-style.underline"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The underline color, if underlines are enabled.");
+            widgets.helpMarker(i18n.t(.@"inspector-style.underline-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
             color("underline", st.underline_color, palette);
         }
 
+        // The flags' names are the fields of `terminal.Style.Flags`, and
+        // stay in English; only their help is translated.
         const style_flags = .{
-            .{ "bold", "Text will be rendered with bold weight." },
-            .{ "italic", "Text will be rendered in italic style." },
-            .{ "faint", "Text will be rendered with reduced intensity." },
-            .{ "blink", "Text will blink." },
-            .{ "inverse", "Foreground and background colors are swapped." },
-            .{ "invisible", "Text will be invisible (hidden)." },
-            .{ "strikethrough", "Text will have a line through it." },
+            .{ "bold", .@"inspector-style.bold-tooltip" },
+            .{ "italic", .@"inspector-style.italic-tooltip" },
+            .{ "faint", .@"inspector-style.faint-tooltip" },
+            .{ "blink", .@"inspector-style.blink-tooltip" },
+            .{ "inverse", .@"inspector-style.inverse-tooltip" },
+            .{ "invisible", .@"inspector-style.invisible-tooltip" },
+            .{ "strikethrough", .@"inspector-style.strikethrough-tooltip" },
         };
         inline for (style_flags) |entry| entry: {
             const style = entry[0];
@@ -64,7 +67,7 @@ pub fn table(
                 _ = cimgui.c.ImGui_TableSetColumnIndex(0);
                 cimgui.c.ImGui_Text(style.ptr);
                 cimgui.c.ImGui_SameLine();
-                widgets.helpMarker(help);
+                widgets.helpMarker(i18n.t(help));
             }
             {
                 _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -73,7 +76,7 @@ pub fn table(
         }
     }
 
-    cimgui.c.ImGui_TextDisabled("(Any styles not shown are not currently set)");
+    cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-style.unset-note").ptr);
 }
 
 /// Render a style color.
@@ -86,10 +89,13 @@ pub fn color(
     defer cimgui.c.ImGui_PopID();
 
     switch (c.value()) {
-        .none => cimgui.c.ImGui_Text("default"),
+        .none => cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-style-color.default")),
 
         .palette => |idx| {
-            cimgui.c.ImGui_Text("Palette %d", idx);
+            var buf: widgets.Buf = undefined;
+            cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-style-color-palette", &.{
+                .{ .name = "index", .value = .int(idx) },
+            }));
             if (palette) |p| {
                 const rgb = p[idx];
                 var data: [3]f32 = .{

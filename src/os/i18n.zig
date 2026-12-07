@@ -26,6 +26,9 @@ pub const Id = catalog.Id;
 /// An argument to a message, such as `$path`.
 pub const Args = fluent.Args;
 
+/// The value of an argument.
+pub const Value = fluent.Value;
+
 /// The most locales a user can ask for. GNU's `LANGUAGE` is a list, and past
 /// this nobody is served any better.
 const max_preferred = 8;
@@ -40,6 +43,9 @@ const State = struct {
     /// Every message that takes no arguments, formatted. Indexed by `Id`;
     /// null for a message that takes arguments.
     strings: [ids_len]?[:0]const u8,
+
+    /// The `.ftl` source of each of `bundles`, in the same order.
+    sources: []const []const u8,
 };
 
 const ids_len = @typeInfo(Id).@"enum".field_names.len;
@@ -102,7 +108,11 @@ pub fn load(gpa: Allocator, environ: *const std.process.Environ.Map) Allocator.E
 
     var bundles: std.ArrayList(fluent.Bundle) = .empty;
     errdefer for (bundles.items) |*b| b.deinit();
-    for (order) |i| try bundles.append(alloc, try loadBundle(gpa, all[i]));
+    const chain_sources = try alloc.alloc([]const u8, order.len);
+    for (order, chain_sources) |i, *source| {
+        try bundles.append(alloc, try loadBundle(gpa, all[i]));
+        source.* = all[i].text;
+    }
 
     var strings: [ids_len]?[:0]const u8 = undefined;
     for (&strings, 0..) |*string, i| {
@@ -121,6 +131,7 @@ pub fn load(gpa: Allocator, environ: *const std.process.Environ.Map) Allocator.E
         .arena = arena,
         .bundles = bundles.items,
         .strings = strings,
+        .sources = chain_sources,
     };
 }
 
@@ -150,6 +161,15 @@ pub fn unload() void {
     }
 }
 
+/// The `.ftl` source of every catalog in the user's locale chain, best first,
+/// the source catalog last: everything any message could be drawn from. For
+/// working out which characters the user will be shown -- the inspector
+/// loads fonts for the ones its own font lacks. Valid until `unload`.
+pub fn sources() []const []const u8 {
+    const s = &(state orelse return &.{catalog.source.text});
+    return s.sources;
+}
+
 /// A message that takes no arguments, in the user's language. Borrowed, and
 /// valid until `unload`.
 ///
@@ -170,13 +190,47 @@ pub fn fmt(alloc: Allocator, id: Id, args: Args) Allocator.Error![:0]u8 {
     return format(alloc, s.bundles, id, args);
 }
 
-/// Format `id` with the first bundle in `bundles` that has it.
-fn format(
-    alloc: Allocator,
-    bundles: []const fluent.Bundle,
-    id: Id,
-    args: Args,
-) Allocator.Error![:0]u8 {
+/// A message formatted with `args`, in the user's language, written into
+/// `buf` rather than allocated: for something that formats the same messages
+/// every frame, like the inspector.
+///
+/// Borrowed from `buf`, and NUL-terminated within it. A message that does not
+/// fit, or that needs more scratch memory than formatting one line of text
+/// ever should, is the message's identifier instead, as with `fmt` before
+/// `load`.
+pub fn bufPrint(buf: []u8, id: Id, args: Args) [:0]const u8 {
+    assert(buf.len > 0);
+    const name = @tagName(id);
+    const fallback = struct {
+        fn copy(b: []u8, n: []const u8) [:0]const u8 {
+            const len = @min(n.len, b.len - 1);
+            @memcpy(b[0..len], n[0..len]);
+            b[len] = 0;
+            return b[0..len :0];
+        }
+    }.copy;
+
+    const s = &(state orelse return fallback(buf, name));
+    const pattern = findPattern(s.bundles, id) orelse return fallback(buf, name);
+
+    var scratch_buf: [4096]u8 = undefined;
+    var scratch: std.heap.FixedBufferAllocator = .init(&scratch_buf);
+    var w: std.Io.Writer = .fixed(buf[0 .. buf.len - 1]);
+    pattern.bundle.writePattern(scratch.allocator(), pattern.pattern, args, null, &w) catch
+        return fallback(buf, name);
+    const len = w.end;
+    buf[len] = 0;
+    return buf[0..len :0];
+}
+
+/// A message's pattern and the bundle that has it.
+const Found = struct {
+    bundle: *const fluent.Bundle,
+    pattern: fluent.syntax.ast.Pattern,
+};
+
+/// The pattern for `id` in the first bundle in `bundles` that has it.
+fn findPattern(bundles: []const fluent.Bundle, id: Id) ?Found {
     const name = @tagName(id);
     const dot = std.mem.findScalar(u8, name, '.');
     const message = if (dot) |i| name[0..i] else name;
@@ -184,16 +238,30 @@ fn format(
 
     for (bundles) |*bundle| {
         const entry = bundle.getMessage(message) orelse continue;
-        const pattern = if (attribute) |a| entry.attribute(a) else entry.value;
-        var out: std.Io.Writer.Allocating = .init(alloc);
-        errdefer out.deinit();
-        try bundle.writePattern(alloc, pattern orelse continue, args, null, &out.writer);
-        return out.toOwnedSliceSentinel(0);
+        const pattern = (if (attribute) |a| entry.attribute(a) else entry.value) orelse continue;
+        return .{ .bundle = bundle, .pattern = pattern };
     }
+    return null;
+}
 
+/// Format `id` with the first bundle in `bundles` that has it.
+fn format(
+    alloc: Allocator,
+    bundles: []const fluent.Bundle,
+    id: Id,
+    args: Args,
+) Allocator.Error![:0]u8 {
     // The source catalog defines every `Id`, so only a source catalog that
-    // failed to load gets here.
-    return alloc.dupeSentinel(u8, name, 0);
+    // failed to load finds nothing.
+    const found = findPattern(bundles, id) orelse
+        return alloc.dupeSentinel(u8, @tagName(id), 0);
+
+    var out: std.Io.Writer.Allocating = .init(alloc);
+    errdefer out.deinit();
+    // An allocating writer fails only when `alloc` does.
+    found.bundle.writePattern(alloc, found.pattern, args, null, &out.writer) catch
+        return error.OutOfMemory;
+    return out.toOwnedSliceSentinel(0);
 }
 
 fn loadBundle(gpa: Allocator, translation: catalog.Translation) Allocator.Error!fluent.Bundle {
@@ -240,6 +308,18 @@ test "load, t and fmt in English" {
     });
     defer testing.allocator.free(title);
     try testing.expectEqualStrings("Close Tab?", title);
+
+    var buf: [64]u8 = undefined;
+    try testing.expectEqualStrings("Close Tab?", bufPrint(&buf, .@"close-confirm-dialog", &.{
+        .{ .name = "target", .value = .{ .string = "tab" } },
+    }));
+
+    // Too long for the buffer: the identifier, cut to fit, rather than a
+    // sentence cut off part way.
+    var small: [8]u8 = undefined;
+    try testing.expectEqualStrings("close-c", bufPrint(&small, .@"close-confirm-dialog", &.{
+        .{ .name = "target", .value = .{ .string = "tab" } },
+    }));
 }
 
 test "load picks the user's language and falls back to English" {

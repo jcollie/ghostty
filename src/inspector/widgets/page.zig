@@ -3,21 +3,22 @@ const cimgui = @import("dcimgui");
 const terminal = @import("../../terminal/main.zig");
 const units = @import("../units.zig");
 const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 
 const PageList = terminal.PageList;
 const Page = terminal.Page;
 
 pub fn inspector(page: *const terminal.Page) void {
-    cimgui.c.ImGui_SeparatorText("Managed Memory");
+    cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-page-managed-memory"));
     managedMemory(page);
 
-    cimgui.c.ImGui_SeparatorText("Styles");
+    cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-page-styles"));
     stylesList(page);
 
-    cimgui.c.ImGui_SeparatorText("Hyperlinks");
+    cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-page-hyperlinks"));
     hyperlinksList(page);
 
-    cimgui.c.ImGui_SeparatorText("Rows");
+    cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-page-rows"));
     rowsTable(page);
 }
 
@@ -41,14 +42,13 @@ pub fn treeNode(state: struct {
     dirty: ?bool,
 }) bool {
     // Setup our node.
+    var buf: widgets.Buf = undefined;
     const open = open: {
-        var label_buf: [160]u8 = undefined;
-        const label = std.mem.printSentinel(
-            &label_buf,
-            "Page {d}",
-            .{state.index},
-            0,
-        ) catch "Page";
+        // The page's index, rather than the translated text, is the tree
+        // node's identity.
+        const label = widgets.labelFmt(&buf, .@"inspector-page-tree-node", &.{
+            .{ .name = "index", .value = .int(state.index) },
+        }, "Page {d}", .{state.index});
 
         const flags = cimgui.c.ImGuiTreeNodeFlags_AllowOverlap |
             cimgui.c.ImGuiTreeNodeFlags_SpanFullWidth |
@@ -65,30 +65,32 @@ pub fn treeNode(state: struct {
     cimgui.c.ImGui_SetCursorScreenPos(.{ .x = header_min.x + 170, .y = y_center });
 
     // Metadata
-    cimgui.c.ImGui_TextDisabled(
-        "%dc x %dr",
-        state.cols,
-        state.rows,
-    );
+    cimgui.c.ImGui_TextDisabled("%s", widgets.fmt(&buf, .@"inspector-page-tree-node.size", &.{
+        .{ .name = "cols", .value = .int(state.cols) },
+        .{ .name = "rows", .value = .int(state.rows) },
+    }).ptr);
     cimgui.c.ImGui_SameLine();
-    cimgui.c.ImGui_Text("rows %d..%d", state.row_range[0], state.row_range[1]);
+    cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-page-tree-node.row-range", &.{
+        .{ .name = "start", .value = .int(state.row_range[0]) },
+        .{ .name = "end", .value = .int(state.row_range[1]) },
+    }));
 
     // Labels
     if (state.active) {
         cimgui.c.ImGui_SameLine();
-        cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.9, .z = 0.4, .w = 1.0 }, "active");
+        cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.9, .z = 0.4, .w = 1.0 }, "%s", i18n.t(.@"inspector-page-tree-node.active").ptr);
     }
     if (state.viewport) {
         cimgui.c.ImGui_SameLine();
-        cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.8, .z = 1.0, .w = 1.0 }, "viewport");
+        cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.8, .z = 1.0, .w = 1.0 }, "%s", i18n.t(.@"inspector-page-tree-node.viewport").ptr);
     }
     if (state.compressed) {
         cimgui.c.ImGui_SameLine();
-        cimgui.c.ImGui_TextColored(.{ .x = 0.8, .y = 0.6, .z = 1.0, .w = 1.0 }, "compressed");
+        cimgui.c.ImGui_TextColored(.{ .x = 0.8, .y = 0.6, .z = 1.0, .w = 1.0 }, "%s", i18n.t(.@"inspector-page-tree-node.compressed").ptr);
     }
     if (state.dirty orelse false) {
         cimgui.c.ImGui_SameLine();
-        cimgui.c.ImGui_TextColored(.{ .x = 1.0, .y = 0.4, .z = 0.4, .w = 1.0 }, "dirty");
+        cimgui.c.ImGui_TextColored(.{ .x = 1.0, .y = 0.4, .z = 0.4, .w = 1.0 }, "%s", i18n.t(.@"inspector-page-tree-node.dirty").ptr);
     }
 
     return open;
@@ -106,18 +108,14 @@ pub fn managedMemory(page: *const Page) void {
 
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Memory Size");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.memory-size"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker(
-            "Memory allocated for this page. Note the backing memory " ++
-                "may be a larger allocation from which this page " ++
-                "uses a portion.",
-        );
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.memory-size-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
-        cimgui.c.ImGui_Text(
-            "%d KiB",
-            units.toKibiBytes(page.memory.len),
-        );
+        var buf: widgets.Buf = undefined;
+        cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-page-managed-memory.memory-size-value", &.{
+            .{ .name = "kib", .value = .int(units.toKibiBytes(page.memory.len)) },
+        }));
     }
 
     if (cimgui.c.ImGui_BeginTable(
@@ -129,19 +127,19 @@ pub fn managedMemory(page: *const Page) void {
     )) {
         defer cimgui.c.ImGui_EndTable();
 
-        cimgui.c.ImGui_TableSetupColumn("Resource", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+        cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-managed-memory.resource"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
         cimgui.c.ImGui_TableSetupColumn("", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-        cimgui.c.ImGui_TableSetupColumn("Used", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-        cimgui.c.ImGui_TableSetupColumn("Capacity", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+        cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-managed-memory.used"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+        cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-managed-memory.capacity"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
         cimgui.c.ImGui_TableHeadersRow();
 
         const size = page.size;
         const cap = page.capacity;
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Columns");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.columns"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker("Number of columns in the terminal grid.");
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.columns-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
         cimgui.c.ImGui_Text("%d", size.cols);
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -149,9 +147,9 @@ pub fn managedMemory(page: *const Page) void {
 
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Rows");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.rows"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker("Number of rows in this page.");
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.rows-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
         cimgui.c.ImGui_Text("%d", size.rows);
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -159,9 +157,9 @@ pub fn managedMemory(page: *const Page) void {
 
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Styles");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.styles"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker("Unique text styles (colors, attributes) currently in use.");
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.styles-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
         cimgui.c.ImGui_Text("%d", page.styles.count());
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -169,9 +167,9 @@ pub fn managedMemory(page: *const Page) void {
 
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Graphemes");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.graphemes"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker("Extended grapheme clusters for multi-codepoint characters.");
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.graphemes-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
         cimgui.c.ImGui_Text("%d", page.graphemeCount());
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -179,9 +177,9 @@ pub fn managedMemory(page: *const Page) void {
 
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Strings (bytes)");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.strings"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker("String storage for hyperlink URIs and other text data.");
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.strings-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
         cimgui.c.ImGui_Text("%d", page.string_alloc.usedBytes(page.memory));
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -190,9 +188,9 @@ pub fn managedMemory(page: *const Page) void {
         const hyperlink_map = page.hyperlink_map.map(page.memory);
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Hyperlink Map");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.hyperlink-map"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker("Maps cell positions to hyperlink IDs.");
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.hyperlink-map-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
         cimgui.c.ImGui_Text("%d", hyperlink_map.count());
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -200,9 +198,9 @@ pub fn managedMemory(page: *const Page) void {
 
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Hyperlink IDs");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-page-managed-memory.hyperlink-ids"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        widgets.helpMarker("Unique hyperlink definitions (URI + optional ID).");
+        widgets.helpMarker(i18n.t(.@"inspector-page-managed-memory.hyperlink-ids-tooltip"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
         cimgui.c.ImGui_Text("%d", page.hyperlink_set.count());
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -235,16 +233,16 @@ fn rowsTable(page: *const terminal.Page) void {
     defer cimgui.c.ImGui_EndTable();
 
     cimgui.c.ImGui_TableSetupScrollFreeze(0, 1);
-    cimgui.c.ImGui_TableSetupColumn("Row", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Text", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Dirty", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Wrap", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Cont", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Styled", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Grapheme", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Link", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Prompt", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Kitty", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.row"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.text"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.dirty"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.wrap"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.continuation"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.styled"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.grapheme"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.link"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.prompt"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-rows.kitty"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
     cimgui.c.ImGui_TableHeadersRow();
 
     const rows = page.rows.ptr(page.memory)[0..page.size.rows];
@@ -306,7 +304,7 @@ fn stylesList(page: *const Page) void {
     }
 
     if (count == 0) {
-        cimgui.c.ImGui_TextDisabled("(no styles in use)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-page-styles.none").ptr);
         return;
     }
 
@@ -332,9 +330,10 @@ fn stylesList(page: *const Page) void {
     defer cimgui.c.ImGui_EndTable();
 
     cimgui.c.ImGui_TableSetupScrollFreeze(0, 1);
-    cimgui.c.ImGui_TableSetupColumn("ID", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Refs", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Style", cimgui.c.ImGuiTableColumnFlags_WidthStretch);
+    var buf: widgets.Buf = undefined;
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-styles.id"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-styles.refs"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-styles.style"), cimgui.c.ImGuiTableColumnFlags_WidthStretch);
     cimgui.c.ImGui_TableHeadersRow();
 
     for (items, 0..) |item, index| {
@@ -352,7 +351,10 @@ fn stylesList(page: *const Page) void {
         cimgui.c.ImGui_Text("%d", item.meta.ref);
 
         _ = cimgui.c.ImGui_TableSetColumnIndex(2);
-        if (cimgui.c.ImGui_TreeNodeEx("Details", cimgui.c.ImGuiTreeNodeFlags_None)) {
+        if (cimgui.c.ImGui_TreeNodeEx(
+            widgets.label(&buf, .@"inspector-page-style-details"),
+            cimgui.c.ImGuiTreeNodeFlags_None,
+        )) {
             defer cimgui.c.ImGui_TreePop();
             widgets.style.table(item.value, null);
         }
@@ -370,7 +372,7 @@ fn hyperlinksList(page: *const Page) void {
     }
 
     if (count == 0) {
-        cimgui.c.ImGui_TextDisabled("(no hyperlinks in use)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-page-hyperlinks.none").ptr);
         return;
     }
 
@@ -396,10 +398,10 @@ fn hyperlinksList(page: *const Page) void {
     defer cimgui.c.ImGui_EndTable();
 
     cimgui.c.ImGui_TableSetupScrollFreeze(0, 1);
-    cimgui.c.ImGui_TableSetupColumn("ID", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Refs", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Explicit ID", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("URI", cimgui.c.ImGuiTableColumnFlags_WidthStretch);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-hyperlinks.id"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-hyperlinks.refs"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-hyperlinks.explicit-id"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-page-hyperlinks.uri"), cimgui.c.ImGuiTableColumnFlags_WidthStretch);
     cimgui.c.ImGui_TableHeadersRow();
 
     for (items, 0..) |item, index| {
@@ -431,7 +433,7 @@ fn hyperlinksList(page: *const Page) void {
 
 fn flagCell(value: bool) void {
     if (value) {
-        cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.9, .z = 0.4, .w = 1.0 }, "yes");
+        cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.9, .z = 0.4, .w = 1.0 }, "%s", i18n.t(.@"inspector-page-rows.flag-set").ptr);
     } else {
         cimgui.c.ImGui_TextDisabled("-");
     }

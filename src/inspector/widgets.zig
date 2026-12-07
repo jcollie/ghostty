@@ -1,4 +1,6 @@
+const std = @import("std");
 const cimgui = @import("dcimgui");
+pub const i18n = @import("../os/main.zig").i18n;
 
 pub const page = @import("widgets/page.zig");
 pub const pagelist = @import("widgets/pagelist.zig");
@@ -9,6 +11,133 @@ pub const style = @import("widgets/style.zig");
 pub const surface = @import("widgets/surface.zig");
 pub const terminal = @import("widgets/terminal.zig");
 pub const termio = @import("widgets/termio.zig");
+
+/// A buffer for `label` and `fmt`. ImGui copies what it is given before the
+/// call returns, so one buffer serves every label a function draws.
+pub const Buf = [256]u8;
+
+/// The translation of `id` as an ImGui label, `"<text>###<id>"`.
+///
+/// ImGui identifies a window, a header or a button by its label, so a
+/// translated label would make the identity depend on the locale, and two
+/// messages translated alike in one window would become one widget.
+/// Everything after `###` is the identity and is not shown, so the message
+/// identifier keeps it the same in every language.
+pub fn label(buf: *Buf, comptime id: i18n.Id) [:0]const u8 {
+    const suffix = "###" ++ @tagName(id);
+    const text = i18n.t(id);
+    const room = buf.len - suffix.len - 1;
+    const len = removeIsolates(buf[0..room], text);
+    @memcpy(buf[len..][0..suffix.len], suffix);
+    buf[len + suffix.len] = 0;
+    return buf[0 .. len + suffix.len :0];
+}
+
+/// The translation of `id`, formatted with `args`, as an ImGui label whose
+/// identity is `identity` formatted with `identity_args`: for a label that
+/// names one of several things, such as a page by its index, where `label`'s
+/// message identifier would make them all one widget. See `label`.
+pub fn labelFmt(
+    buf: *Buf,
+    comptime id: i18n.Id,
+    args: i18n.Args,
+    comptime identity: []const u8,
+    identity_args: anytype,
+) [:0]const u8 {
+    // Room for the identity first: a long translation is cut, the identity
+    // never is.
+    const identity_room = 64;
+    const text = fmt(buf[0 .. buf.len - identity_room], id, args);
+    const suffix = std.fmt.bufPrintSentinel(
+        buf[text.len..],
+        "###" ++ identity,
+        identity_args,
+        0,
+    ) catch unreachable; // an identity is a name and a number or two
+    return buf[0 .. text.len + suffix.len :0];
+}
+
+/// The translation of `id`, formatted with `args` into `buf`. For text drawn
+/// every frame: nothing is allocated.
+pub fn fmt(buf: []u8, comptime id: i18n.Id, args: i18n.Args) [:0]const u8 {
+    const text = i18n.bufPrint(buf, id, args);
+    // In place: the result is never longer than what it is made from.
+    const len = removeIsolates(buf[0 .. buf.len - 1], text);
+    buf[len] = 0;
+    return buf[0..len :0];
+}
+
+/// Copy `src` into `dst` without Unicode bidi isolates, as much of it as
+/// fits, ending on a whole character. Returns the length written. `dst` may
+/// be `src` itself, or start at the same place.
+///
+/// Fluent wraps every placeable in U+2068 and U+2069, so that a right-to-left
+/// argument cannot reorder the sentence around it. ImGui lays text out left
+/// to right and has no glyph for either, so it would draw them as boxes.
+fn removeIsolates(dst: []u8, src: []const u8) usize {
+    var len: usize = 0;
+    var i: usize = 0;
+    while (i < src.len) {
+        const n = std.unicode.utf8ByteSequenceLength(src[i]) catch 1;
+        const char = src[i..@min(i + n, src.len)];
+        i += char.len;
+        if (std.mem.eql(u8, char, "\u{2068}") or std.mem.eql(u8, char, "\u{2069}")) continue;
+        if (len + char.len > dst.len) break;
+        std.mem.copyForwards(u8, dst[len..], char);
+        len += char.len;
+    }
+    return len;
+}
+
+test "label, fmt and labelFmt with the catalog loaded" {
+    const testing = std.testing;
+    var environ: std.process.Environ.Map = .init(testing.allocator);
+    defer environ.deinit();
+    try environ.put("LANG", "en_US.UTF-8");
+    try i18n.load(testing.allocator, &environ);
+    defer i18n.unload();
+
+    var buf: Buf = undefined;
+    try testing.expectEqualStrings(
+        "Overlays###inspector-renderer-overlays",
+        label(&buf, .@"inspector-renderer-overlays"),
+    );
+
+    // Numbers are grouped for the locale, the plural is chosen, and the
+    // isolates around each argument are gone.
+    try testing.expectEqualStrings(
+        "1,048,576 bytes (1,024 KiB)",
+        fmt(&buf, .@"inspector-screen-kitty-graphics.memory-usage-value", &.{
+            .{ .name = "bytes", .value = .int(1048576) },
+            .{ .name = "kib", .value = .int(1024) },
+        }),
+    );
+    try testing.expectEqualStrings(
+        "1 byte (0 KiB)",
+        fmt(&buf, .@"inspector-screen-kitty-graphics.memory-usage-value", &.{
+            .{ .name = "bytes", .value = .int(1) },
+            .{ .name = "kib", .value = .int(0) },
+        }),
+    );
+
+    try testing.expectEqualStrings(
+        "Page 3###Page 3",
+        labelFmt(&buf, .@"inspector-page-tree-node", &.{
+            .{ .name = "index", .value = .int(3) },
+        }, "Page {d}", .{3}),
+    );
+}
+
+test removeIsolates {
+    var buf: [32]u8 = undefined;
+    const len = removeIsolates(&buf, "About \u{2068}Ghostty\u{2069}");
+    try std.testing.expectEqualStrings("About Ghostty", buf[0..len]);
+
+    // Cut on a whole character, never inside one.
+    const short = removeIsolates(buf[0..2], "é");
+    try std.testing.expectEqual(@as(usize, 2), short);
+    try std.testing.expectEqual(@as(usize, 0), removeIsolates(buf[0..1], "é"));
+}
 
 /// Draws a "(?)" disabled text marker that shows some help text
 /// on hover.
@@ -47,7 +176,7 @@ pub const DetachableHeader = struct {
     /// Otherwise returns whether the window is open.
     pub fn window(
         self: *DetachableHeader,
-        label: [:0]const u8,
+        name: [:0]const u8,
     ) ?bool {
         // If we're not detached, we don't create a window.
         if (!self.detached) {
@@ -72,12 +201,12 @@ pub const DetachableHeader = struct {
                 &dock_id_right,
                 &dock_id_left,
             );
-            cimgui.ImGui_DockBuilderDockWindow(label, dock_id_right);
+            cimgui.ImGui_DockBuilderDockWindow(name, dock_id_right);
             cimgui.ImGui_DockBuilderFinish(dock_id);
         }
 
         return cimgui.c.ImGui_Begin(
-            label,
+            name,
             &self.detached,
             cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
         );
@@ -85,7 +214,7 @@ pub const DetachableHeader = struct {
 
     pub fn header(
         self: *DetachableHeader,
-        label: [:0]const u8,
+        name: [:0]const u8,
     ) bool {
         // If we're detached, create a separate window.
         if (self.detached) return false;
@@ -93,13 +222,13 @@ pub const DetachableHeader = struct {
         // Make sure all headers have a unique ID in the stack. We only
         // need to do this for the header side because creating a window
         // automatically creates an ID.
-        cimgui.c.ImGui_PushID(label);
+        cimgui.c.ImGui_PushID(name);
         defer cimgui.c.ImGui_PopID();
 
         // Create the collapsing header with the pop out button overlaid.
         cimgui.c.ImGui_SetNextItemAllowOverlap();
         const is_open = cimgui.c.ImGui_CollapsingHeader(
-            label,
+            name,
             cimgui.c.ImGuiTreeNodeFlags_None,
         );
 
@@ -130,7 +259,7 @@ pub const DetachableHeader = struct {
         }
 
         if (cimgui.c.ImGui_IsItemHovered(cimgui.c.ImGuiHoveredFlags_DelayShort)) {
-            cimgui.c.ImGui_SetTooltip("Detach into separate window");
+            cimgui.c.ImGui_SetTooltip("%s", i18n.t(.@"inspector-detach-button.tooltip").ptr);
         }
 
         return is_open;

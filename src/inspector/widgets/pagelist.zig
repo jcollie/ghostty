@@ -4,6 +4,7 @@ const terminal = @import("../../terminal/main.zig");
 const pagepkg = @import("../../terminal/page.zig");
 const stylepkg = @import("../../terminal/style.zig");
 const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 
 const PageList = terminal.PageList;
 
@@ -23,51 +24,45 @@ pub const Inspector = struct {
     pub const empty: Inspector = .{};
 
     pub fn draw(_: *const Inspector, pages: *PageList) void {
-        cimgui.c.ImGui_TextWrapped(
-            "PageList manages the backing pages that hold scrollback and the active " ++
-                "terminal grid. Each page is a contiguous memory buffer with its " ++
-                "own rows, cells, style set, grapheme map, and hyperlink storage.",
-        );
+        var buf: widgets.Buf = undefined;
+        cimgui.c.ImGui_TextWrapped("%s", i18n.t(.@"inspector-pagelist-intro").ptr);
 
         if (cimgui.c.ImGui_CollapsingHeader(
-            "Overview",
+            widgets.label(&buf, .@"inspector-pagelist-overview"),
             cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
         )) {
             summaryTable(pages);
         }
 
         if (cimgui.c.ImGui_CollapsingHeader(
-            "Page Compression",
+            widgets.label(&buf, .@"inspector-pagelist-compression"),
             cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
         )) {
             compressionTable(pages);
         }
 
         if (cimgui.c.ImGui_CollapsingHeader(
-            "Scrollbar & Regions",
+            widgets.label(&buf, .@"inspector-pagelist-scrollbar-regions"),
             cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
         )) {
-            cimgui.c.ImGui_SeparatorText("Scrollbar");
+            cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-pagelist-scrollbar"));
             scrollbarInfo(pages);
-            cimgui.c.ImGui_SeparatorText("Regions");
+            cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-pagelist-regions"));
             regionsTable(pages);
         }
 
         if (cimgui.c.ImGui_CollapsingHeader(
-            "Tracked Pins",
+            widgets.label(&buf, .@"inspector-pagelist-tracked-pins"),
             cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
         )) {
             trackedPinsTable(pages);
         }
 
         if (cimgui.c.ImGui_CollapsingHeader(
-            "Pages",
+            widgets.label(&buf, .@"inspector-pagelist-pages"),
             cimgui.c.ImGuiTreeNodeFlags_DefaultOpen,
         )) {
-            widgets.helpMarker(
-                "Pages are shown most-recent first. Each page holds a grid of rows/cells " ++
-                    "plus metadata tables for styles, graphemes, strings, and hyperlinks.",
-            );
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-pages.tooltip"));
 
             const active_pin = pages.getTopLeft(.active);
             const viewport_pin = pages.getTopLeft(.viewport);
@@ -106,7 +101,8 @@ pub const Inspector = struct {
                     std.heap.page_allocator,
                 ) catch {
                     cimgui.c.ImGui_TextDisabled(
-                        "(unable to copy compressed page)",
+                        "%s",
+                        i18n.t(.@"inspector-pagelist-pages.copy-failed").ptr,
                     );
                     continue;
                 };
@@ -129,37 +125,37 @@ fn summaryTable(pages: *const PageList) void {
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Active Grid");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-overview.active-grid"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker("Active viewport size in columns x rows.");
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-overview.active-grid-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
-    cimgui.c.ImGui_Text("%dc x %dr", pages.cols, pages.rows);
+    var grid_buf: [64]u8 = undefined;
+    cimgui.c.ImGui_TextUnformatted(widgets.fmt(&grid_buf, .@"inspector-pagelist-overview-active-grid-size", &.{
+        .{ .name = "cols", .value = .int(pages.cols) },
+        .{ .name = "rows", .value = .int(pages.rows) },
+    }));
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Pages");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-overview.pages"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker("Total number of pages in the linked list.");
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-overview.pages-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     cimgui.c.ImGui_Text("%zu", pages.totalPages());
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Total Rows");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-overview.total-rows"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker("Total rows represented by scrollback + active area.");
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-overview.total-rows-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     cimgui.c.ImGui_Text("%zu", pages.total_rows);
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Scrollback Limit");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-overview.scrollback-limit"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker(
-        \\Maximum uncompressed logical page memory before the oldest
-        \\history is evicted. Minimum page allocation sizes can make
-        \\current usage temporarily exceed this value.
-    );
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-overview.scrollback-limit-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     var limit_buf: [64]u8 = undefined;
     const limit = formatBytes(&limit_buf, pages.limits.max(.bytes));
@@ -167,9 +163,9 @@ fn summaryTable(pages: *const PageList) void {
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Viewport");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-overview.viewport"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker("Current viewport anchoring mode.");
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-overview.viewport-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     cimgui.c.ImGui_Text("%s", @tagName(pages.viewport).ptr);
 }
@@ -187,34 +183,29 @@ fn compressionTable(pages: *const PageList) void {
     defer cimgui.c.ImGui_EndTable();
 
     compressionTextRow(
-        "Platform Support",
-        "Whether this target can discard physical page memory while retaining " ++
-            "its virtual address range. The scrollback-compression setting may " ++
-            "still disable automatic compression on a supported platform.",
-        if (terminal.compression_enabled) "supported" else "unsupported",
+        i18n.t(.@"inspector-pagelist-compression.platform-support"),
+        i18n.t(.@"inspector-pagelist-compression.platform-support-tooltip"),
+        if (terminal.compression_enabled)
+            i18n.t(.@"inspector-pagelist-compression.supported")
+        else
+            i18n.t(.@"inspector-pagelist-compression.unsupported"),
     );
 
     var state_buf: [96]u8 = undefined;
-    const state = std.mem.printSentinel(
-        &state_buf,
-        "{d} compressed, {d} resident",
-        .{ memory.compressed_pages, memory.resident_pages },
-        0,
-    ) catch unreachable;
+    const state = widgets.fmt(&state_buf, .@"inspector-pagelist-compression-page-states", &.{
+        .{ .name = "compressed", .value = .int(memory.compressed_pages) },
+        .{ .name = "resident", .value = .int(memory.resident_pages) },
+    });
     compressionTextRow(
-        "Page States",
-        "Compressed pages retain an encoded allocation while their raw mapping " ++
-            "is decommitted. Resident pages still have physical raw backing. " ++
-            "Active, visible, and recently changed pages are expected to be resident.",
+        i18n.t(.@"inspector-pagelist-compression.page-states"),
+        i18n.t(.@"inspector-pagelist-compression.page-states-tooltip"),
         state,
     );
 
     var raw_buf: [64]u8 = undefined;
     compressionTextRow(
-        "Uncompressed Size",
-        "Total size of all raw page mappings. This is the approximate page " ++
-            "backing memory required if no pages were compressed and is also " ++
-            "the virtual address space retained across compression.",
+        i18n.t(.@"inspector-pagelist-compression.uncompressed-size"),
+        i18n.t(.@"inspector-pagelist-compression.uncompressed-size-tooltip"),
         formatBytes(&raw_buf, memory.raw_bytes),
     );
 
@@ -226,56 +217,52 @@ fn compressionTable(pages: *const PageList) void {
             memory.encoded_bytes,
             memory.decommitted_raw_bytes,
         );
-        break :storage std.mem.printSentinel(
-            &storage_buf,
-            "{s} encoded / {s} raw ({d:.1}%)",
-            .{
-                formatBytes(&encoded_buf, memory.encoded_bytes),
-                formatBytes(
-                    &compressed_raw_buf,
-                    memory.decommitted_raw_bytes,
-                ),
-                ratio,
-            },
-            0,
-        ) catch unreachable;
-    } else "none";
+        break :storage widgets.fmt(&storage_buf, .@"inspector-pagelist-compression-storage", &.{
+            .{ .name = "encoded", .value = .{ .string = formatBytes(&encoded_buf, memory.encoded_bytes) } },
+            .{ .name = "raw", .value = .{ .string = formatBytes(
+                &compressed_raw_buf,
+                memory.decommitted_raw_bytes,
+            ) } },
+            .{ .name = "ratio", .value = decimal(ratio, 1) },
+        });
+    } else i18n.t(.@"inspector-pagelist-compression.compressed-storage-none");
     compressionTextRow(
-        "Compressed Storage",
-        "Encoded allocation size compared with the original raw size of only " ++
-            "the compressed pages. The percentage is the compression ratio, " ++
-            "so smaller is better. Raw physical pages have been discarded.",
+        i18n.t(.@"inspector-pagelist-compression.compressed-storage"),
+        i18n.t(.@"inspector-pagelist-compression.compressed-storage-tooltip"),
         storage,
     );
 
     var resident_buf: [64]u8 = undefined;
     compressionTextRow(
-        "Estimated Resident",
-        "Physical page backing estimated to remain after compression: resident " ++
-            "raw allocations, including unused pool tails, plus encoded storage. " ++
-            "Node and allocator metadata and unrelated terminal memory are excluded.",
+        i18n.t(.@"inspector-pagelist-compression.estimated-resident"),
+        i18n.t(.@"inspector-pagelist-compression.estimated-resident-tooltip"),
         formatBytes(&resident_buf, memory.estimatedResidentBytes()),
     );
 
     var savings_bytes_buf: [64]u8 = undefined;
     var savings_buf: [128]u8 = undefined;
     const savings = memory.estimatedSavings();
-    const savings_text = std.mem.printSentinel(
-        &savings_buf,
-        "{s} ({d:.1}% of raw page memory)",
-        .{
-            formatBytes(&savings_bytes_buf, savings),
-            percentage(savings, memory.raw_bytes),
-        },
-        0,
-    ) catch unreachable;
+    const savings_text = widgets.fmt(&savings_buf, .@"inspector-pagelist-compression-savings", &.{
+        .{ .name = "savings", .value = .{ .string = formatBytes(&savings_bytes_buf, savings) } },
+        .{ .name = "percent", .value = decimal(percentage(savings, memory.raw_bytes), 1) },
+    });
     compressionTextRow(
-        "Estimated Savings",
-        "Physical page backing avoided across the complete PageList. This is " ++
-            "decommitted raw memory minus replacement encoded storage and is " ++
-            "not a measurement of total process RSS.",
+        i18n.t(.@"inspector-pagelist-compression.estimated-savings"),
+        i18n.t(.@"inspector-pagelist-compression.estimated-savings-tooltip"),
         savings_text,
     );
+}
+
+/// A number written with exactly `digits` digits after the decimal point,
+/// in the user's locale.
+fn decimal(value: f64, digits: u8) i18n.Value {
+    return .{ .number = .{
+        .value = value,
+        .options = .{
+            .minimum_fraction_digits = digits,
+            .maximum_fraction_digits = digits,
+        },
+    } };
 }
 
 fn compressionTextRow(
@@ -295,15 +282,21 @@ fn compressionTextRow(
 fn formatBytes(buf: []u8, bytes: usize) [:0]const u8 {
     if (bytes >= 1024 * 1024) {
         const value: f64 = @as(f64, @floatFromInt(bytes)) / (1024 * 1024);
-        return std.mem.printSentinel(buf, "{d:.2} MiB", .{value}, 0) catch unreachable;
+        return widgets.fmt(buf, .@"inspector-pagelist-size-mib", &.{
+            .{ .name = "mib", .value = decimal(value, 2) },
+        });
     }
 
     if (bytes >= 1024) {
         const value: f64 = @as(f64, @floatFromInt(bytes)) / 1024;
-        return std.mem.printSentinel(buf, "{d:.1} KiB", .{value}, 0) catch unreachable;
+        return widgets.fmt(buf, .@"inspector-pagelist-size-kib", &.{
+            .{ .name = "kib", .value = decimal(value, 1) },
+        });
     }
 
-    return std.mem.printSentinel(buf, "{d} B", .{bytes}, 0) catch unreachable;
+    return widgets.fmt(buf, .@"inspector-pagelist-size-bytes", &.{
+        .{ .name = "bytes", .value = .int(bytes) },
+    });
 }
 
 fn percentage(numerator: usize, denominator: usize) f64 {
@@ -336,25 +329,25 @@ fn scrollbarInfo(pages: *PageList) void {
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Total");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-scrollbar.total"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker("Total number of scrollable rows including scrollback and active area.");
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-scrollbar.total-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     cimgui.c.ImGui_Text("%d", scrollbar.total);
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Offset");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-scrollbar.offset"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker("Current scroll position as row offset from the top of scrollback.");
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-scrollbar.offset-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     cimgui.c.ImGui_Text("%d", scrollbar.offset);
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Length");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-scrollbar.length"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker("Number of rows visible in the viewport.");
+    widgets.helpMarker(i18n.t(.@"inspector-pagelist-scrollbar.length-tooltip"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     cimgui.c.ImGui_Text("%d", scrollbar.len);
 }
@@ -369,10 +362,10 @@ fn regionsTable(pages: *PageList) void {
     )) return;
     defer cimgui.c.ImGui_EndTable();
 
-    cimgui.c.ImGui_TableSetupColumn("Region", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-regions.region"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
     cimgui.c.ImGui_TableSetupColumn("", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Top-Left", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Bottom-Right", cimgui.c.ImGuiTableColumnFlags_WidthStretch);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-regions.top-left"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-regions.bottom-right"), cimgui.c.ImGuiTableColumnFlags_WidthStretch);
     cimgui.c.ImGui_TableHeadersRow();
 
     inline for (comptime std.meta.tags(terminal.point.Tag)) |tag| {
@@ -389,14 +382,14 @@ fn regionRow(pages: *const PageList, comptime tag: terminal.point.Tag) void {
     cimgui.c.ImGui_Text("%s", @tagName(tag).ptr);
 
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-    widgets.helpMarker(comptime regionHelpText(tag));
+    widgets.helpMarker(regionHelpText(tag));
 
     _ = cimgui.c.ImGui_TableSetColumnIndex(2);
     if (pages.pointFromPin(tag, tl_pin)) |pt| {
         const coord = pt.coord();
         cimgui.c.ImGui_Text("(%d, %d)", coord.x, coord.y);
     } else {
-        cimgui.c.ImGui_TextDisabled("(n/a)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-regions.top-left-none").ptr);
     }
 
     _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -405,26 +398,19 @@ fn regionRow(pages: *const PageList, comptime tag: terminal.point.Tag) void {
             const coord = pt.coord();
             cimgui.c.ImGui_Text("(%d, %d)", coord.x, coord.y);
         } else {
-            cimgui.c.ImGui_TextDisabled("(n/a)");
+            cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-regions.bottom-right-none").ptr);
         }
     } else {
-        cimgui.c.ImGui_TextDisabled("(empty)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-regions.bottom-right-empty").ptr);
     }
 }
 
-fn regionHelpText(comptime tag: terminal.point.Tag) [:0]const u8 {
+fn regionHelpText(tag: terminal.point.Tag) [:0]const u8 {
     return switch (tag) {
-        .active => "The active area where a running program can jump the cursor " ++
-            "and make changes. This is the 'editable' part of the screen. " ++
-            "Bottom-right includes the full height of the screen, including " ++
-            "rows that may not be written yet.",
-        .viewport => "The visible viewport. If the user has scrolled, top-left changes. " ++
-            "Bottom-right is the last written row from the top-left.",
-        .screen => "Top-left is the furthest back in scrollback history. Bottom-right " ++
-            "is the last written row. Unlike 'active', this only contains " ++
-            "written rows.",
-        .history => "Same top-left as 'screen' but bottom-right is the line just before " ++
-            "the top of 'active'. Contains only the scrollback history.",
+        .active => i18n.t(.@"inspector-pagelist-regions.active-tooltip"),
+        .viewport => i18n.t(.@"inspector-pagelist-regions.viewport-tooltip"),
+        .screen => i18n.t(.@"inspector-pagelist-regions.screen-tooltip"),
+        .history => i18n.t(.@"inspector-pagelist-regions.history-tooltip"),
     };
 }
 
@@ -438,11 +424,11 @@ fn trackedPinsTable(pages: *const PageList) void {
     )) return;
     defer cimgui.c.ImGui_EndTable();
 
-    cimgui.c.ImGui_TableSetupColumn("Index", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Pin", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Context", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Dirty", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("State", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-tracked-pins.index"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-tracked-pins.pin"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-tracked-pins.context"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-tracked-pins.dirty"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-pagelist-tracked-pins.state"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
     cimgui.c.ImGui_TableHeadersRow();
 
     const active_pin = pages.getTopLeft(.active);
@@ -470,7 +456,7 @@ fn trackedPinsTable(pages: *const PageList) void {
                 coord.y,
             );
         } else {
-            cimgui.c.ImGui_TextDisabled("screen (out of range)");
+            cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-tracked-pins.screen-out-of-range").ptr);
         }
 
         _ = cimgui.c.ImGui_TableSetColumnIndex(3);
@@ -478,27 +464,27 @@ fn trackedPinsTable(pages: *const PageList) void {
             const dirty = page.dirty or
                 page.getRowAndCell(pin.x, pin.y).row.dirty;
             if (dirty) {
-                cimgui.c.ImGui_TextColored(.{ .x = 1.0, .y = 0.4, .z = 0.4, .w = 1.0 }, "dirty");
+                cimgui.c.ImGui_TextColored(.{ .x = 1.0, .y = 0.4, .z = 0.4, .w = 1.0 }, "%s", i18n.t(.@"inspector-pagelist-tracked-pins.is-dirty").ptr);
             } else {
-                cimgui.c.ImGui_TextDisabled("clean");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-tracked-pins.is-clean").ptr);
             }
         } else {
             // Dirty state lives in the discarded mapping. Keep inspector
             // traversal metadata-only rather than restoring this page.
-            cimgui.c.ImGui_TextDisabled("compressed");
+            cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-tracked-pins.is-compressed").ptr);
         }
 
         _ = cimgui.c.ImGui_TableSetColumnIndex(4);
         if (pin.eql(active_pin)) {
-            cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.9, .z = 0.4, .w = 1.0 }, "active top");
+            cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.9, .z = 0.4, .w = 1.0 }, "%s", i18n.t(.@"inspector-pagelist-tracked-pins.active-top").ptr);
         } else if (pin.eql(viewport_pin)) {
-            cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.8, .z = 1.0, .w = 1.0 }, "viewport top");
+            cimgui.c.ImGui_TextColored(.{ .x = 0.4, .y = 0.8, .z = 1.0, .w = 1.0 }, "%s", i18n.t(.@"inspector-pagelist-tracked-pins.viewport-top").ptr);
         } else if (pin.garbage) {
-            cimgui.c.ImGui_TextColored(.{ .x = 1.0, .y = 0.5, .z = 0.3, .w = 1.0 }, "garbage");
+            cimgui.c.ImGui_TextColored(.{ .x = 1.0, .y = 0.5, .z = 0.3, .w = 1.0 }, "%s", i18n.t(.@"inspector-pagelist-tracked-pins.garbage").ptr);
         } else if (tracked == pages.viewport_pin) {
-            cimgui.c.ImGui_Text("viewport pin");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-tracked-pins.viewport-pin"));
         } else {
-            cimgui.c.ImGui_TextDisabled("tracked");
+            cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-tracked-pins.tracked").ptr);
         }
     }
 }
@@ -594,12 +580,9 @@ pub const CellChooser = struct {
         self: *CellChooser,
         pages: *const PageList,
     ) void {
-        cimgui.c.ImGui_TextWrapped(
-            "Inspect a cell by choosing a coordinate space and entering the X/Y position. " ++
-                "The inspector resolves the point into the page list and displays the cell contents.",
-        );
+        cimgui.c.ImGui_TextWrapped("%s", i18n.t(.@"inspector-pagelist-cell-chooser-intro").ptr);
 
-        cimgui.c.ImGui_SeparatorText("Cell Inspector");
+        cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-pagelist-cell-chooser"));
 
         const region_max = maxCoord(pages, self.lookup_region);
         if (region_max) |coord| {
@@ -673,7 +656,7 @@ pub const CellChooser = struct {
             )) changed = true;
 
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("Choose the coordinate space and X/Y position (0-indexed).");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-chooser.tooltip"));
 
             if (changed) {
                 if (region_max) |coord| {
@@ -684,13 +667,13 @@ pub const CellChooser = struct {
         }
 
         if (region_max) |coord| {
-            cimgui.c.ImGui_TextDisabled(
-                "Range: x 0..%d, y 0..%d",
-                coord.x,
-                coord.y,
-            );
+            var range_buf: widgets.Buf = undefined;
+            cimgui.c.ImGui_TextDisabled("%s", widgets.fmt(&range_buf, .@"inspector-pagelist-cell-chooser-range", &.{
+                .{ .name = "x", .value = .int(coord.x) },
+                .{ .name = "y", .value = .int(coord.y) },
+            }).ptr);
         } else {
-            cimgui.c.ImGui_TextDisabled("(region has no rows)");
+            cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-chooser.no-rows").ptr);
             return;
         }
 
@@ -702,7 +685,7 @@ pub const CellChooser = struct {
         };
 
         const pin = pages.pin(pt) orelse {
-            cimgui.c.ImGui_TextDisabled("(cell out of range)");
+            cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-chooser.out-of-range").ptr);
             return;
         };
 
@@ -712,7 +695,7 @@ pub const CellChooser = struct {
         var preserved = pin.node.pagePreservingState(
             std.heap.page_allocator,
         ) catch {
-            cimgui.c.ImGui_TextDisabled("(unable to copy compressed page)");
+            cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-chooser.copy-failed").ptr);
             return;
         };
         defer preserved.deinit();
@@ -729,7 +712,7 @@ pub const CellChooser = struct {
         self.cell_info.draw(cell, pt, page);
 
         if (cell.cell.style_id != stylepkg.default_id) {
-            cimgui.c.ImGui_SeparatorText("Style");
+            cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-pagelist-cell-chooser.style"));
             const style = page.styles.get(
                 page.memory,
                 cell.cell.style_id,
@@ -738,12 +721,12 @@ pub const CellChooser = struct {
         }
 
         if (cell.cell.hyperlink) {
-            cimgui.c.ImGui_SeparatorText("Hyperlink");
+            cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-pagelist-cell-chooser.hyperlink"));
             hyperlinkTable(cell, page);
         }
 
         if (cell.cell.hasGrapheme()) {
-            cimgui.c.ImGui_SeparatorText("Grapheme");
+            cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-pagelist-cell-chooser.grapheme"));
             graphemeTable(cell, page);
         }
     }
@@ -769,9 +752,9 @@ fn hyperlinkTable(cell: InspectedCell, page: *const terminal.Page) void {
     const link_id = page.lookupHyperlink(cell.cell) orelse {
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Status");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-hyperlink.status"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        cimgui.c.ImGui_TextDisabled("(missing link data)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-hyperlink.missing").ptr);
         return;
     };
 
@@ -779,14 +762,14 @@ fn hyperlinkTable(cell: InspectedCell, page: *const terminal.Page) void {
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("ID");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-hyperlink.id"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     switch (entry.id) {
         .implicit => |value| cimgui.c.ImGui_Text("implicit %d", value),
         .explicit => |slice| {
             const id = slice.slice(page.memory);
             if (id.len == 0) {
-                cimgui.c.ImGui_TextDisabled("(empty)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-hyperlink.id-empty").ptr);
             } else {
                 cimgui.c.ImGui_Text("%.*s", id.len, id.ptr);
             }
@@ -795,18 +778,18 @@ fn hyperlinkTable(cell: InspectedCell, page: *const terminal.Page) void {
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("URI");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-hyperlink.uri"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     const uri = entry.uri.slice(page.memory);
     if (uri.len == 0) {
-        cimgui.c.ImGui_TextDisabled("(empty)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-hyperlink.uri-empty").ptr);
     } else {
         cimgui.c.ImGui_Text("%.*s", uri.len, uri.ptr);
     }
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Ref Count");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-hyperlink.ref-count"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     const refs = page.hyperlink_set.refCount(page.memory, link_id);
     cimgui.c.ImGui_Text("%d", refs);
@@ -823,18 +806,18 @@ fn graphemeTable(cell: InspectedCell, page: *const terminal.Page) void {
     const cps = page.lookupGrapheme(cell.cell) orelse {
         cimgui.c.ImGui_TableNextRow();
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-        cimgui.c.ImGui_Text("Status");
+        cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-grapheme.status"));
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-        cimgui.c.ImGui_TextDisabled("(missing grapheme data)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-grapheme.missing").ptr);
         return;
     };
 
     cimgui.c.ImGui_TableNextRow();
     _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-    cimgui.c.ImGui_Text("Extra Codepoints");
+    cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-grapheme.extra-codepoints"));
     _ = cimgui.c.ImGui_TableSetColumnIndex(1);
     if (cps.len == 0) {
-        cimgui.c.ImGui_TextDisabled("(none)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-grapheme.none").ptr);
         return;
     }
 
@@ -875,9 +858,9 @@ pub const CellInfo = struct {
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Grid Position");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.grid-position"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("The cell's X/Y coordinates in the selected region.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.grid-position-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             const coord = point.coord();
             cimgui.c.ImGui_Text("(%d, %d)", coord.x, coord.y);
@@ -886,9 +869,9 @@ pub const CellInfo = struct {
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Page Location");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.page-location"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Row and column indices within the backing page.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.page-location-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             cimgui.c.ImGui_Text("row=%d col=%d", cell.row_idx, cell.col_idx);
         }
@@ -896,9 +879,9 @@ pub const CellInfo = struct {
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Content");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.content"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Content tag describing how the cell data is stored.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.content-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             cimgui.c.ImGui_Text("%s", @tagName(cell.cell.content_tag).ptr);
         }
@@ -906,13 +889,13 @@ pub const CellInfo = struct {
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Codepoint");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.codepoint"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Primary Unicode codepoint for the cell.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.codepoint-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             const cp = cell.cell.codepoint();
             if (cp == 0) {
-                cimgui.c.ImGui_TextDisabled("(empty)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-info.codepoint-empty").ptr);
             } else {
                 cimgui.c.ImGui_Text("U+%04X", @as(u32, cp));
             }
@@ -921,9 +904,9 @@ pub const CellInfo = struct {
         if (cell.cell.hasGrapheme()) {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Grapheme");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.grapheme"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Extra codepoints that combine with the primary codepoint to form the grapheme cluster.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.grapheme-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             if (cimgui.c.ImGui_BeginListBox("##cell_grapheme", .{ .x = 0, .y = 0 })) {
                 defer cimgui.c.ImGui_EndListBox();
@@ -939,8 +922,9 @@ pub const CellInfo = struct {
                         );
                     }
                 } else {
+                    var label_buf: widgets.Buf = undefined;
                     _ = cimgui.c.ImGui_SelectableEx(
-                        "(missing)",
+                        widgets.label(&label_buf, .@"inspector-pagelist-cell-info.grapheme-missing"),
                         false,
                         cimgui.c.ImGuiSelectableFlags_None,
                         .{ .x = 0, .y = 0 },
@@ -952,9 +936,9 @@ pub const CellInfo = struct {
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Width Property");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.width"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Character width property (narrow, wide, spacer, etc.).");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.width-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             cimgui.c.ImGui_Text("%s", @tagName(cell.cell.wide).ptr);
         }
@@ -962,9 +946,9 @@ pub const CellInfo = struct {
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Row Flags");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.row-flags"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Flags set on the row containing this cell.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.row-flags-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             const row = cell.row;
             if (row.wrap or row.wrap_continuation or row.grapheme or row.styled or row.hyperlink) {
@@ -989,16 +973,16 @@ pub const CellInfo = struct {
                     cimgui.c.ImGui_SameLine();
                 }
             } else {
-                cimgui.c.ImGui_TextDisabled("(none)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-info.row-flags-none").ptr);
             }
         }
 
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Style ID");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.style-id"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Internal style reference ID for this cell.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.style-id-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             cimgui.c.ImGui_Text("%d", cell.cell.style_id);
         }
@@ -1006,23 +990,23 @@ pub const CellInfo = struct {
         {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Style");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.style"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("Resolved style for the cell (colors, attributes, etc.).");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.style-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
             if (cell.cell.style_id == stylepkg.default_id) {
-                cimgui.c.ImGui_TextDisabled("(default)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-info.style-default").ptr);
             } else {
-                cimgui.c.ImGui_TextDisabled("(see below)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-pagelist-cell-info.style-see-below").ptr);
             }
         }
 
         if (cell.cell.hyperlink) {
             cimgui.c.ImGui_TableNextRow();
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Hyperlink");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-pagelist-cell-info.hyperlink"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            widgets.helpMarker("OSC8 hyperlink ID associated with this cell.");
+            widgets.helpMarker(i18n.t(.@"inspector-pagelist-cell-info.hyperlink-tooltip"));
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
 
             const link_id = page.lookupHyperlink(cell.cell) orelse 0;

@@ -4,6 +4,7 @@ const assert = @import("../../quirks.zig").inlineAssert;
 const Allocator = std.mem.Allocator;
 const cimgui = @import("dcimgui");
 const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 const terminal = @import("../../terminal/main.zig");
 const modes = terminal.modes;
 const Terminal = terminal.Terminal;
@@ -42,25 +43,27 @@ pub const Info = struct {
         // Draw our open state if we're open.
         if (open) self.drawOpen(t);
 
+        var buf: widgets.Buf = undefined;
+
         // Draw our detached state that draws regardless of if
         // we're open or not.
-        if (self.misc_header.window("Terminal Misc")) |visible| {
+        if (self.misc_header.window(widgets.label(&buf, .@"inspector-terminal-misc.window"))) |visible| {
             defer self.misc_header.windowEnd();
             if (visible) miscTable(t);
         }
-        if (self.layout_header.window("Terminal Layout")) |visible| {
+        if (self.layout_header.window(widgets.label(&buf, .@"inspector-terminal-layout.window"))) |visible| {
             defer self.layout_header.windowEnd();
             if (visible) layoutTable(t);
         }
-        if (self.mouse_header.window("Terminal Mouse")) |visible| {
+        if (self.mouse_header.window(widgets.label(&buf, .@"inspector-terminal-mouse.window"))) |visible| {
             defer self.mouse_header.windowEnd();
             if (visible) mouseTable(t);
         }
-        if (self.color_header.window("Terminal Color")) |visible| {
+        if (self.color_header.window(widgets.label(&buf, .@"inspector-terminal-color.window"))) |visible| {
             defer self.color_header.windowEnd();
             if (visible) colorTable(t, &self.show_palette);
         }
-        if (self.modes_header.window("Terminal Modes")) |visible| {
+        if (self.modes_header.window(widgets.label(&buf, .@"inspector-terminal-modes.window"))) |visible| {
             defer self.modes_header.windowEnd();
             if (visible) modesTable(t);
         }
@@ -69,7 +72,7 @@ pub const Info = struct {
         if (self.show_palette) {
             defer cimgui.c.ImGui_End();
             if (cimgui.c.ImGui_Begin(
-                "256-Color Palette",
+                widgets.label(&buf, .@"inspector-terminal-palette-window"),
                 &self.show_palette,
                 cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
             )) {
@@ -88,13 +91,9 @@ pub const Info = struct {
                 continue;
             };
 
-            var title_buf: [128]u8 = undefined;
-            const title = std.mem.printSentinel(
-                &title_buf,
-                "Screen: {t}",
-                .{entry.key},
-                0,
-            ) catch "Screen";
+            const title = widgets.labelFmt(&buf, .@"inspector-terminal-screen-window", &.{
+                .{ .name = "screen", .value = .{ .string = @tagName(entry.key) } },
+            }, "inspector-terminal-screen-window-{t}", .{entry.key});
 
             // Setup our next window so it has some size to it.
             const viewport = cimgui.c.ImGui_GetMainViewport();
@@ -128,14 +127,16 @@ pub const Info = struct {
     }
 
     fn drawOpen(self: *Info, t: *Terminal) void {
+        var buf: widgets.Buf = undefined;
+
         // Show our screens up top.
         screensTable(t, &self.screens);
 
-        if (self.misc_header.header("Misc")) miscTable(t);
-        if (self.layout_header.header("Layout")) layoutTable(t);
-        if (self.mouse_header.header("Mouse")) mouseTable(t);
-        if (self.color_header.header("Color")) colorTable(t, &self.show_palette);
-        if (self.modes_header.header("Modes")) modesTable(t);
+        if (self.misc_header.header(widgets.label(&buf, .@"inspector-terminal-misc"))) miscTable(t);
+        if (self.layout_header.header(widgets.label(&buf, .@"inspector-terminal-layout"))) layoutTable(t);
+        if (self.mouse_header.header(widgets.label(&buf, .@"inspector-terminal-mouse"))) mouseTable(t);
+        if (self.color_header.header(widgets.label(&buf, .@"inspector-terminal-color"))) colorTable(t, &self.show_palette);
+        if (self.modes_header.header(widgets.label(&buf, .@"inspector-terminal-modes"))) modesTable(t);
     }
 };
 
@@ -158,8 +159,9 @@ fn screensTable(
     )) return;
     defer cimgui.c.ImGui_EndTable();
 
-    cimgui.c.ImGui_TableSetupColumn("Screen", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
-    cimgui.c.ImGui_TableSetupColumn("Status", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    var buf: widgets.Buf = undefined;
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-terminal-screens.screen"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
+    cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-terminal-screens.status"), cimgui.c.ImGuiTableColumnFlags_WidthFixed);
     cimgui.c.ImGui_TableSetupColumn("", cimgui.c.ImGuiTableColumnFlags_WidthFixed);
 
     // Custom header row to include help marker before "Screen"
@@ -168,19 +170,14 @@ fn screensTable(
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
             cimgui.c.ImGui_PushStyleVarImVec2(cimgui.c.ImGuiStyleVar_FramePadding, .{ .x = 0, .y = 0 });
-            widgets.helpMarker(
-                "A terminal can have multiple screens, only one of which is active at " ++
-                    "a time. Each screen has its own grid, contents, and other state. " ++
-                    "This section allows you to inspect the different screens managed by " ++
-                    "the terminal.",
-            );
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-screens.tooltip"));
             cimgui.c.ImGui_PopStyleVar();
             cimgui.c.ImGui_SameLineEx(0.0, cimgui.c.ImGui_GetStyle().*.ItemInnerSpacing.x);
-            cimgui.c.ImGui_TableHeader("Screen");
+            cimgui.c.ImGui_TableHeader(widgets.label(&buf, .@"inspector-terminal-screens.screen"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            cimgui.c.ImGui_TableHeader("Status");
+            cimgui.c.ImGui_TableHeader(widgets.label(&buf, .@"inspector-terminal-screens.status"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(2);
@@ -202,17 +199,20 @@ fn screensTable(
             if (is_active) {
                 cimgui.c.ImGui_TextColored(
                     .{ .x = 0.4, .y = 1.0, .z = 0.4, .w = 1.0 },
-                    "active",
+                    "%s",
+                    i18n.t(.@"inspector-terminal-screens.active").ptr,
                 );
             } else if (is_initialized) {
                 cimgui.c.ImGui_TextColored(
                     .{ .x = 0.6, .y = 0.6, .z = 0.6, .w = 1.0 },
-                    "initialized",
+                    "%s",
+                    i18n.t(.@"inspector-terminal-screens.initialized").ptr,
                 );
             } else {
                 cimgui.c.ImGui_TextColored(
                     .{ .x = 0.4, .y = 0.4, .z = 0.4, .w = 1.0 },
-                    "(not initialized)",
+                    "%s",
+                    i18n.t(.@"inspector-terminal-screens.not-initialized").ptr,
                 );
             }
         }
@@ -222,7 +222,7 @@ fn screensTable(
             defer cimgui.c.ImGui_PopID();
             cimgui.c.ImGui_BeginDisabled(!is_initialized);
             defer cimgui.c.ImGui_EndDisabled();
-            if (cimgui.c.ImGui_Button("View")) {
+            if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-terminal-screens-view"))) {
                 if (!map.contains(key)) {
                     map.put(key, .empty);
                 }
@@ -244,9 +244,9 @@ fn miscTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Working Directory");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-misc.working-directory"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The current working directory reported by the shell.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-misc.working-directory-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -257,7 +257,7 @@ fn miscTable(t: *Terminal) void {
                     t.pwd.items.ptr,
                 );
             } else {
-                cimgui.c.ImGui_TextDisabled("(none)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-terminal-misc.working-directory-none").ptr);
             }
         }
     }
@@ -266,9 +266,9 @@ fn miscTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Focused");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-misc.focused"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("Whether the terminal itself is currently focused.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-misc.focused-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -281,16 +281,16 @@ fn miscTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Previous Char");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-misc.previous-char"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The previously printed character, used only for the REP sequence.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-misc.previous-char-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
             if (t.previous_char) |c| {
                 cimgui.c.ImGui_Text("U+%04X", @as(u32, c));
             } else {
-                cimgui.c.ImGui_TextDisabled("(none)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-terminal-misc.previous-char-none").ptr);
             }
         }
     }
@@ -309,17 +309,17 @@ fn layoutTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Grid");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-layout.grid"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The size of the terminal grid in columns and rows.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-layout.grid-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            cimgui.c.ImGui_Text(
-                "%dc x %dr",
-                t.cols,
-                t.rows,
-            );
+            var buf: widgets.Buf = undefined;
+            cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-terminal-layout-grid-size", &.{
+                .{ .name = "cols", .value = .int(t.cols) },
+                .{ .name = "rows", .value = .int(t.rows) },
+            }));
         }
     }
 
@@ -327,17 +327,17 @@ fn layoutTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Pixels");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-layout.pixels"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The size of the terminal grid in pixels.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-layout.pixels-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            cimgui.c.ImGui_Text(
-                "%dw x %dh",
-                t.width_px,
-                t.height_px,
-            );
+            var buf: widgets.Buf = undefined;
+            cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-terminal-layout-pixel-size", &.{
+                .{ .name = "width", .value = .int(t.width_px) },
+                .{ .name = "height", .value = .int(t.height_px) },
+            }));
         }
     }
 
@@ -345,9 +345,9 @@ fn layoutTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Scroll Region");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-layout.scroll-region"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The scrolling region boundaries (top, bottom, left, right).");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-layout.scroll-region-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -358,7 +358,7 @@ fn layoutTable(t: *Terminal) void {
             var changed = false;
 
             cimgui.c.ImGui_AlignTextToFramePadding();
-            cimgui.c.ImGui_Text("T:");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-layout.scroll-region-top"));
             cimgui.c.ImGui_SameLine();
             if (cimgui.c.ImGui_InputScalar(
                 "##scroll_top",
@@ -370,7 +370,7 @@ fn layoutTable(t: *Terminal) void {
             }
 
             cimgui.c.ImGui_SameLine();
-            cimgui.c.ImGui_Text("B:");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-layout.scroll-region-bottom"));
             cimgui.c.ImGui_SameLine();
             if (cimgui.c.ImGui_InputScalar(
                 "##scroll_bottom",
@@ -382,7 +382,7 @@ fn layoutTable(t: *Terminal) void {
             }
 
             cimgui.c.ImGui_SameLine();
-            cimgui.c.ImGui_Text("L:");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-layout.scroll-region-left"));
             cimgui.c.ImGui_SameLine();
             if (cimgui.c.ImGui_InputScalar(
                 "##scroll_left",
@@ -394,7 +394,7 @@ fn layoutTable(t: *Terminal) void {
             }
 
             cimgui.c.ImGui_SameLine();
-            cimgui.c.ImGui_Text("R:");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-layout.scroll-region-right"));
             cimgui.c.ImGui_SameLine();
             if (cimgui.c.ImGui_InputScalar(
                 "##scroll_right",
@@ -428,9 +428,9 @@ fn mouseTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Event Mode");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-mouse.event-mode"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The mouse event reporting mode set by the application.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-mouse.event-mode-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -442,9 +442,9 @@ fn mouseTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Format");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-mouse.format"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The mouse event encoding format.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-mouse.format-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -456,9 +456,9 @@ fn mouseTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Shape");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-mouse.shape"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The current mouse cursor shape set by the application.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-mouse.shape-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -470,14 +470,14 @@ fn mouseTable(t: *Terminal) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Shift Capture");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-mouse.shift-capture"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("XTSHIFTESCAPE state for capturing shift in mouse protocol.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-mouse.shift-capture-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
             if (t.flags.mouse_shift_capture == .null) {
-                cimgui.c.ImGui_TextDisabled("(unset)");
+                cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-terminal-mouse.shift-capture-unset").ptr);
             } else {
                 cimgui.c.ImGui_Text("%s", @tagName(t.flags.mouse_shift_capture).ptr);
             }
@@ -490,11 +490,8 @@ fn colorTable(
     t: *Terminal,
     show_palette: *bool,
 ) void {
-    cimgui.c.ImGui_TextWrapped(
-        "Color state for the terminal. Note these colors only apply " ++
-            "to the palette and unstyled colors. Many modern terminal " ++
-            "applications use direct RGB colors which are not reflected here.",
-    );
+    var buf: widgets.Buf = undefined;
+    cimgui.c.ImGui_TextWrapped("%s", i18n.t(.@"inspector-terminal-color.description").ptr);
     cimgui.c.ImGui_Separator();
 
     _ = cimgui.c.ImGui_BeginTable(
@@ -508,9 +505,9 @@ fn colorTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Background");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-color.background"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("Unstyled cell background color.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-color.background-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -525,9 +522,9 @@ fn colorTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Foreground");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-color.foreground"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("Unstyled cell foreground color.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-color.foreground-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -542,9 +539,9 @@ fn colorTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Cursor");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-color.cursor"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("Cursor coloring set by escape sequences.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-color.cursor-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -559,13 +556,13 @@ fn colorTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Palette");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-terminal-color.palette"));
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("The 256-color palette.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-color.palette-tooltip"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            if (cimgui.c.ImGui_Button("View")) {
+            if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-terminal-color-palette-view"))) {
                 show_palette.* = true;
             }
         }
@@ -584,8 +581,8 @@ fn modesTable(t: *Terminal) void {
 
     {
         cimgui.c.ImGui_TableSetupColumn("", cimgui.c.ImGuiTableColumnFlags_NoResize);
-        cimgui.c.ImGui_TableSetupColumn("Number", cimgui.c.ImGuiTableColumnFlags_PreferSortAscending);
-        cimgui.c.ImGui_TableSetupColumn("Name", cimgui.c.ImGuiTableColumnFlags_WidthStretch);
+        cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-terminal-modes.number"), cimgui.c.ImGuiTableColumnFlags_PreferSortAscending);
+        cimgui.c.ImGui_TableSetupColumn(i18n.t(.@"inspector-terminal-modes.name"), cimgui.c.ImGuiTableColumnFlags_WidthStretch);
         cimgui.c.ImGui_TableHeadersRow();
     }
 
@@ -643,7 +640,7 @@ fn dynamicRGB(
         _ = cimgui.c.ImGui_TableSetColumnIndex(0);
         cimgui.c.ImGui_Text("override:");
         cimgui.c.ImGui_SameLine();
-        widgets.helpMarker("Overridden color set by escape sequences.");
+        widgets.helpMarker(i18n.t(.@"inspector-terminal-dynamic-color.override-tooltip"));
 
         _ = cimgui.c.ImGui_TableSetColumnIndex(1);
         var col = [3]f32{
@@ -664,7 +661,7 @@ fn dynamicRGB(
         if (rgb.override != null) {
             cimgui.c.ImGui_Text("default:");
             cimgui.c.ImGui_SameLine();
-            widgets.helpMarker("Default color from configuration.");
+            widgets.helpMarker(i18n.t(.@"inspector-terminal-dynamic-color.default-tooltip"));
 
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
         }
@@ -680,7 +677,7 @@ fn dynamicRGB(
             cimgui.c.ImGuiColorEditFlags_None,
         );
     } else {
-        cimgui.c.ImGui_TextDisabled("(unset)");
+        cimgui.c.ImGui_TextDisabled("%s", i18n.t(.@"inspector-terminal-dynamic-color.unset").ptr);
     }
 
     return false;

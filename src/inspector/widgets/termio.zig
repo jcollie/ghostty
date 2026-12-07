@@ -6,6 +6,8 @@ const terminal = @import("../../terminal/main.zig");
 const CircBuf = @import("../../datastruct/main.zig").CircBuf;
 const Surface = @import("../../Surface.zig");
 const screen = @import("screen.zig");
+const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 
 const log = std.log.scoped(.inspector_terminal_io);
 
@@ -70,29 +72,29 @@ pub const Stream = struct {
         const alloc = surface.alloc;
         const events = &self.events;
         const handler = &self.parser_stream.handler;
-        const popup_filter = "Filter";
+        var buf: widgets.Buf = undefined;
 
         // Controls
         {
             const pause_play: [:0]const u8 = if (!handler.paused)
-                "Pause##pause_play"
+                widgets.label(&buf, .@"inspector-termio-controls.pause")
             else
-                "Resume##pause_play";
+                widgets.label(&buf, .@"inspector-termio-controls.resume");
             if (cimgui.c.ImGui_Button(pause_play.ptr)) {
                 handler.paused = !handler.paused;
             }
 
             cimgui.c.ImGui_SameLineEx(0, cimgui.c.ImGui_GetStyle().*.ItemInnerSpacing.x);
-            if (cimgui.c.ImGui_Button("Filter")) {
+            if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-termio-controls.filter"))) {
                 cimgui.c.ImGui_OpenPopup(
-                    popup_filter,
+                    widgets.label(&buf, .@"inspector-termio-filter"),
                     cimgui.c.ImGuiPopupFlags_None,
                 );
             }
 
             if (!events.empty()) {
                 cimgui.c.ImGui_SameLineEx(0, cimgui.c.ImGui_GetStyle().*.ItemInnerSpacing.x);
-                if (cimgui.c.ImGui_Button("Clear")) {
+                if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-termio-controls.clear"))) {
                     var it = events.iterator(.forward);
                     while (it.next()) |v| v.deinit(alloc);
                     events.clear();
@@ -101,12 +103,12 @@ pub const Stream = struct {
                 }
 
                 cimgui.c.ImGui_SameLineEx(0, cimgui.c.ImGui_GetStyle().*.ItemInnerSpacing.x);
-                if (cimgui.c.ImGui_Button("Copy")) {
+                if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-termio-controls.copy"))) {
                     self.copyEvents(surface);
                 }
 
                 cimgui.c.ImGui_SameLineEx(0, cimgui.c.ImGui_GetStyle().*.ItemInnerSpacing.x);
-                if (cimgui.c.ImGui_Button("Export to file")) {
+                if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-termio-controls.export"))) {
                     self.exportEvents(surface);
                 }
             }
@@ -114,7 +116,7 @@ pub const Stream = struct {
 
         // Events Table
         if (events.empty()) {
-            cimgui.c.ImGui_Text("Waiting for events...");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-termio-waiting"));
         } else {
             // TODO: Eventually
             // eventTable(events);
@@ -132,15 +134,15 @@ pub const Stream = struct {
             defer cimgui.c.ImGui_EndTable();
 
             cimgui.c.ImGui_TableSetupColumn(
-                "Seq",
+                i18n.t(.@"inspector-termio-events.seq"),
                 cimgui.c.ImGuiTableColumnFlags_WidthFixed,
             );
             cimgui.c.ImGui_TableSetupColumn(
-                "Kind",
+                i18n.t(.@"inspector-termio-events.kind"),
                 cimgui.c.ImGuiTableColumnFlags_WidthFixed,
             );
             cimgui.c.ImGui_TableSetupColumn(
-                "Description",
+                i18n.t(.@"inspector-termio-events.description"),
                 cimgui.c.ImGuiTableColumnFlags_WidthStretch,
             );
 
@@ -256,7 +258,7 @@ pub const Stream = struct {
                             cimgui.c.ImGui_TableNextRow();
                             {
                                 _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-                                cimgui.c.ImGui_Text("Scroll Region");
+                                cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-termio-event-details.scroll-region"));
                             }
                             {
                                 _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -272,8 +274,8 @@ pub const Stream = struct {
 
                         var md_it = ev.metadata.iterator();
                         while (md_it.next()) |entry| {
-                            var buf: [256]u8 = undefined;
-                            const key = std.mem.printSentinel(&buf, "{s}", .{entry.key_ptr.*}, 0) catch
+                            var key_buf: [256]u8 = undefined;
+                            const key = std.mem.printSentinel(&key_buf, "{s}", .{entry.key_ptr.*}, 0) catch
                                 "<internal error>";
                             cimgui.c.ImGui_TableNextRow();
                             _ = cimgui.c.ImGui_TableNextColumn();
@@ -293,13 +295,13 @@ pub const Stream = struct {
         } // table
 
         if (cimgui.c.ImGui_BeginPopupModal(
-            popup_filter,
+            widgets.label(&buf, .@"inspector-termio-filter"),
             null,
             cimgui.c.ImGuiWindowFlags_AlwaysAutoResize,
         )) {
             defer cimgui.c.ImGui_EndPopup();
 
-            cimgui.c.ImGui_Text("Changed filter settings will only affect future events.");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-termio-filter.future-only"));
 
             cimgui.c.ImGui_Separator();
 
@@ -329,11 +331,7 @@ pub const Stream = struct {
 
             cimgui.c.ImGui_Separator();
 
-            cimgui.c.ImGui_Text(
-                "Filter by string. Empty displays all, \"abc\" finds lines\n" ++
-                    "containing \"abc\", \"abc,xyz\" finds lines containing \"abc\"\n" ++
-                    "or \"xyz\", \"-abc\" excludes lines containing \"abc\".",
-            );
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-termio-filter.text-help"));
             _ = cimgui.c.ImGuiTextFilter_Draw(
                 &handler.filter_text,
                 "##filter_text",
@@ -341,7 +339,7 @@ pub const Stream = struct {
             );
 
             cimgui.c.ImGui_Separator();
-            if (cimgui.c.ImGui_Button("Close")) {
+            if (cimgui.c.ImGui_Button(widgets.label(&buf, .@"inspector-termio-filter.close"))) {
                 cimgui.c.ImGui_CloseCurrentPopup();
             }
         } // filter popup
@@ -442,15 +440,15 @@ pub fn eventTable(events: *const VTEvent.Ring) void {
     defer cimgui.c.ImGui_EndTable();
 
     cimgui.c.ImGui_TableSetupColumn(
-        "Seq",
+        i18n.t(.@"inspector-termio-event-table.seq"),
         cimgui.c.ImGuiTableColumnFlags_WidthFixed,
     );
     cimgui.c.ImGui_TableSetupColumn(
-        "Kind",
+        i18n.t(.@"inspector-termio-event-table.kind"),
         cimgui.c.ImGuiTableColumnFlags_WidthFixed,
     );
     cimgui.c.ImGui_TableSetupColumn(
-        "Description",
+        i18n.t(.@"inspector-termio-event-table.description"),
         cimgui.c.ImGuiTableColumnFlags_WidthStretch,
     );
 

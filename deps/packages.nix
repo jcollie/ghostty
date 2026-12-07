@@ -57,11 +57,11 @@
       rev = "7c6f2d07e5425377c6e65a5d08fd4ad49c56b8ec";
       hash = "sha256-+5Pi8CmvHcM3c6nrkg9mBowS+wygfpSht+2h0JLGuKs=";
     };
-    "fluent-0.3.0-N_WW88N3dQACDOx6h3EkfETnZAa_7i8uSMvxPmhNtP-r" = fetchZigGit {
+    "fluent-0.4.0-N_WW89CwdQCjiy677hbvo1YkWWlPkF4nW8TDdpVh0iu8" = fetchZigGit {
       name = "fluent";
       url = "https://git.jcollie.dev/jeff/zig-fluent.git";
-      rev = "bc976ac3c1af0697b86f0e4cb8ee54b6b4ee1d91";
-      hash = "sha256-MnsOBoYxWvq6D7w2gkKJh0zjeKQLHkz6i+Wv925v51A=";
+      rev = "d021cd92510ddb93bfaecafddddbb1eb52873240";
+      hash = "sha256-tw2lzD584t3wPc7R85UHKt/xhDL9rYbif5LKJ0Jjoas=";
     };
     "N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ" = fetchzip {
       name = "fontconfig";

@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 const cimgui = @import("dcimgui");
 const inspector = @import("../main.zig");
 const widgets = @import("../widgets.zig");
+const i18n = widgets.i18n;
 const input = @import("../../input.zig");
 const renderer = @import("../../renderer.zig");
 const terminal = @import("../../terminal/main.zig");
@@ -13,11 +14,27 @@ const global = @import("../../global.zig");
 
 /// This is discovered via the hardcoded string in the ImGui demo window.
 const window_imgui_demo = "Dear ImGui Demo";
-const window_keyboard = "Keyboard";
-const window_terminal = "Terminal";
-const window_surface = "Surface";
-const window_termio = "Terminal IO";
-const window_renderer = "Renderer";
+
+/// The inspector's windows. Each is named by its translated title, with the
+/// message identifier as its ImGui identity (see `widgets.label`), so that
+/// `ImGui_Begin`, `DockBuilderDockWindow` and `SetWindowFocusStr` agree.
+const Window = enum {
+    keyboard,
+    terminal,
+    surface,
+    termio,
+    renderer,
+
+    fn name(self: Window, buf: *widgets.Buf) [:0]const u8 {
+        return switch (self) {
+            .keyboard => widgets.label(buf, .@"inspector-surface-windows.keyboard"),
+            .terminal => widgets.label(buf, .@"inspector-surface-windows.terminal"),
+            .surface => widgets.label(buf, .@"inspector-surface-windows.surface"),
+            .termio => widgets.label(buf, .@"inspector-surface-windows.terminal-io"),
+            .renderer => widgets.label(buf, .@"inspector-surface-windows.renderer"),
+        };
+    }
+};
 
 pub const Inspector = struct {
     /// Internal GUI state
@@ -54,6 +71,7 @@ pub const Inspector = struct {
         // then it is a first render.
         const dockspace_id = cimgui.c.ImGui_GetID("Main Dockspace");
         const first_render = createDockSpace(dockspace_id);
+        var buf: widgets.Buf = undefined;
 
         // Draw everything that requires the terminal state mutex.
         {
@@ -64,7 +82,7 @@ pub const Inspector = struct {
             // Terminal info window
             {
                 const open = cimgui.c.ImGui_Begin(
-                    window_terminal,
+                    Window.terminal.name(&buf),
                     null,
                     cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
                 );
@@ -75,7 +93,7 @@ pub const Inspector = struct {
             // Surface info window
             {
                 const open = cimgui.c.ImGui_Begin(
-                    window_surface,
+                    Window.surface.name(&buf),
                     null,
                     cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
                 );
@@ -90,7 +108,7 @@ pub const Inspector = struct {
             // Keyboard info window
             {
                 const open = cimgui.c.ImGui_Begin(
-                    window_keyboard,
+                    Window.keyboard.name(&buf),
                     null,
                     cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
                 );
@@ -104,7 +122,7 @@ pub const Inspector = struct {
             // Terminal IO window
             {
                 const open = cimgui.c.ImGui_Begin(
-                    window_termio,
+                    Window.termio.name(&buf),
                     null,
                     cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
                 );
@@ -120,7 +138,7 @@ pub const Inspector = struct {
             // Renderer info window
             {
                 const open = cimgui.c.ImGui_Begin(
-                    window_renderer,
+                    Window.renderer.name(&buf),
                     null,
                     cimgui.c.ImGuiWindowFlags_NoFocusOnAppearing,
                 );
@@ -144,7 +162,7 @@ pub const Inspector = struct {
             // On first render, setup our initial focus state. We only
             // do this on first render so that we can let the user change
             // focus afterward without it snapping back.
-            cimgui.c.ImGui_SetWindowFocusStr(window_terminal);
+            cimgui.c.ImGui_SetWindowFocusStr(Window.terminal.name(&buf));
         }
     }
 
@@ -155,6 +173,7 @@ pub const Inspector = struct {
     /// Returns true if this was the first time the dock space was created.
     fn createDockSpace(dockspace_id: cimgui.c.ImGuiID) bool {
         const viewport: *cimgui.c.ImGuiViewport = cimgui.c.ImGui_GetMainViewport();
+        var buf: widgets.Buf = undefined;
 
         // Initial Docking setup
         const setup = cimgui.ImGui_DockBuilderGetNode(dockspace_id) == null;
@@ -176,11 +195,11 @@ pub const Inspector = struct {
             // layout.
             const dock_id_main: cimgui.c.ImGuiID = dockspace_id;
             cimgui.ImGui_DockBuilderDockWindow(window_imgui_demo, dock_id_main);
-            cimgui.ImGui_DockBuilderDockWindow(window_terminal, dock_id_main);
-            cimgui.ImGui_DockBuilderDockWindow(window_surface, dock_id_main);
-            cimgui.ImGui_DockBuilderDockWindow(window_keyboard, dock_id_main);
-            cimgui.ImGui_DockBuilderDockWindow(window_termio, dock_id_main);
-            cimgui.ImGui_DockBuilderDockWindow(window_renderer, dock_id_main);
+            cimgui.ImGui_DockBuilderDockWindow(Window.terminal.name(&buf), dock_id_main);
+            cimgui.ImGui_DockBuilderDockWindow(Window.surface.name(&buf), dock_id_main);
+            cimgui.ImGui_DockBuilderDockWindow(Window.keyboard.name(&buf), dock_id_main);
+            cimgui.ImGui_DockBuilderDockWindow(Window.termio.name(&buf), dock_id_main);
+            cimgui.ImGui_DockBuilderDockWindow(Window.renderer.name(&buf), dock_id_main);
             cimgui.ImGui_DockBuilderFinish(dockspace_id);
         }
 
@@ -218,25 +237,21 @@ pub const Info = struct {
         _ = self;
         if (!open) return;
 
+        var buf: widgets.Buf = undefined;
         if (cimgui.c.ImGui_CollapsingHeader(
-            "Help",
+            widgets.label(&buf, .@"inspector-surface-help"),
             cimgui.c.ImGuiTreeNodeFlags_None,
         )) {
-            cimgui.c.ImGui_TextWrapped(
-                "This window displays information about the surface (window). " ++
-                    "A surface is the graphical area that displays the terminal " ++
-                    "content. It includes dimensions, font sizing, and mouse state " ++
-                    "information specific to this window instance.",
-            );
+            cimgui.c.ImGui_TextWrapped("%s", i18n.t(.@"inspector-surface-help.text").ptr);
         }
 
-        cimgui.c.ImGui_SeparatorText("Dimensions");
+        cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-surface-dimensions"));
         dimensionsTable(surface);
 
-        cimgui.c.ImGui_SeparatorText("Font");
+        cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-surface-font"));
         fontTable(surface);
 
-        cimgui.c.ImGui_SeparatorText("Mouse");
+        cimgui.c.ImGui_SeparatorText(i18n.t(.@"inspector-surface-mouse"));
         mouseTable(surface, mouse);
     }
 };
@@ -254,7 +269,7 @@ fn dimensionsTable(surface: *const Surface) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Screen Size");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-dimensions.screen-size"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -271,16 +286,16 @@ fn dimensionsTable(surface: *const Surface) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Grid Size");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-dimensions.grid-size"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
             const grid_size = surface.size.grid();
-            cimgui.c.ImGui_Text(
-                "%dc x %dr",
-                grid_size.columns,
-                grid_size.rows,
-            );
+            var buf: widgets.Buf = undefined;
+            cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-surface-grid-size", &.{
+                .{ .name = "columns", .value = .int(grid_size.columns) },
+                .{ .name = "rows", .value = .int(grid_size.rows) },
+            }));
         }
     }
 
@@ -289,7 +304,7 @@ fn dimensionsTable(surface: *const Surface) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Cell Size");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-dimensions.cell-size"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -306,17 +321,17 @@ fn dimensionsTable(surface: *const Surface) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Window Padding");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-dimensions.window-padding"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
-            cimgui.c.ImGui_Text(
-                "T=%d B=%d L=%d R=%d px",
-                surface.size.padding.top,
-                surface.size.padding.bottom,
-                surface.size.padding.left,
-                surface.size.padding.right,
-            );
+            var buf: widgets.Buf = undefined;
+            cimgui.c.ImGui_TextUnformatted(widgets.fmt(&buf, .@"inspector-surface-window-padding", &.{
+                .{ .name = "top", .value = .int(surface.size.padding.top) },
+                .{ .name = "bottom", .value = .int(surface.size.padding.bottom) },
+                .{ .name = "left", .value = .int(surface.size.padding.left) },
+                .{ .name = "right", .value = .int(surface.size.padding.right) },
+            }));
         }
     }
 }
@@ -333,7 +348,7 @@ fn fontTable(surface: *const Surface) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Size (Points)");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-font.size-points"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -348,7 +363,7 @@ fn fontTable(surface: *const Surface) void {
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Size (Pixels)");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-font.size-pixels"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -387,7 +402,7 @@ fn mouseTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Hover Grid");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-mouse.hover-grid"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -410,7 +425,7 @@ fn mouseTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Hover Point");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-mouse.hover-point"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -430,12 +445,12 @@ fn mouseTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Click State");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-mouse.click-state"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
             if (!any_click) {
-                cimgui.c.ImGui_Text("none");
+                cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-mouse.no-buttons"));
                 break :click;
             }
 
@@ -475,7 +490,7 @@ fn mouseTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Click Grid");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-mouse.click-grid"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
@@ -491,7 +506,7 @@ fn mouseTable(
         cimgui.c.ImGui_TableNextRow();
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(0);
-            cimgui.c.ImGui_Text("Click Point");
+            cimgui.c.ImGui_TextUnformatted(i18n.t(.@"inspector-surface-mouse.click-point"));
         }
         {
             _ = cimgui.c.ImGui_TableSetColumnIndex(1);
