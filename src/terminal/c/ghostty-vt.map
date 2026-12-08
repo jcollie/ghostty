@@ -47,6 +47,12 @@ GHOSTTY_VT_1.1 {
 
 GHOSTTY_VT_1.2 {
     global:
+        ghostty_clipboard_read_defer;
+        ghostty_clipboard_read_deferred_free;
+        ghostty_clipboard_write_defer;
+        ghostty_clipboard_write_deferred_free;
+        ghostty_terminal_clipboard_read_reply;
+        ghostty_terminal_clipboard_write_reply;
         ghostty_terminal_drag;
         ghostty_terminal_drop;
 } GHOSTTY_VT_1.1;
