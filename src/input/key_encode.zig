@@ -3518,3 +3518,151 @@ test "win32: kitty flags take precedence" {
         }
     }
 }
+
+test "legacy: terminfo key capabilities match the encoder" {
+    // Programs find out what a key sends from the terminfo entry, not
+    // from the encoder, so the two have to agree on every key. Every
+    // string capability naming a key must appear here, so a key added to
+    // the terminfo entry without a mapping fails this test.
+    const terminfo = @import("../terminfo/main.zig");
+
+    // Capabilities that start with "k" but are not keys the encoder emits.
+    const not_keys = [_][]const u8{
+        "kmous", // mouse report prefix
+        "kxIN", // focus in report
+        "kxOUT", // focus out report
+    };
+
+    // The state a terminfo application runs in: it sends `smkx`, which
+    // sets DECCKM and DECKPAM.
+    const opts: Options = .{
+        .cursor_key_application = true,
+        .keypad_key_application = true,
+    };
+
+    var checked: usize = 0;
+    caps: for (terminfo.ghostty.capabilities) |cap| {
+        if (cap.name[0] != 'k') continue;
+        const value = switch (cap.value) {
+            .string => |v| v,
+            else => continue,
+        };
+        for (not_keys) |name| if (std.mem.eql(u8, cap.name, name)) continue :caps;
+
+        const event = terminfoKeyEvent(cap.name) orelse {
+            std.debug.print("terminfo key capability {s} has no key mapping\n", .{cap.name});
+            return error.TestUnexpectedResult;
+        };
+
+        var expected_buf: [32]u8 = undefined;
+        const expected = terminfoUnescape(&expected_buf, value);
+
+        var buf: [32]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&buf);
+        try encode(&writer, event, opts);
+        testing.expectEqualStrings(expected, writer.buffered()) catch |err| {
+            std.debug.print("terminfo capability {s} disagrees with the encoder\n", .{cap.name});
+            return err;
+        };
+        checked += 1;
+    }
+
+    // Guard against the loop silently checking nothing.
+    try testing.expect(checked > 100);
+}
+
+/// The key event that a terminfo key capability describes, or null if the
+/// name is not one this knows.
+fn terminfoKeyEvent(name: []const u8) ?key.KeyEvent {
+    const Unmodified = struct { []const u8, key.Key, key.Mods };
+    const unmodified = [_]Unmodified{
+        .{ "kbs", .backspace, .{} },
+        .{ "kcbt", .tab, .{ .shift = true } },
+        .{ "kcub1", .arrow_left, .{} },
+        .{ "kcud1", .arrow_down, .{} },
+        .{ "kcuf1", .arrow_right, .{} },
+        .{ "kcuu1", .arrow_up, .{} },
+        .{ "kdch1", .delete, .{} },
+        .{ "kend", .end, .{} },
+        .{ "kent", .numpad_enter, .{} },
+        .{ "khome", .home, .{} },
+        .{ "kich1", .insert, .{} },
+        .{ "kind", .arrow_down, .{ .shift = true } },
+        .{ "knp", .page_down, .{} },
+        .{ "kpp", .page_up, .{} },
+        .{ "kri", .arrow_up, .{ .shift = true } },
+    };
+    for (unmodified) |entry| {
+        if (std.mem.eql(u8, name, entry[0])) return .{ .key = entry[1], .mods = entry[2] };
+    }
+
+    // kf1-kf12 are the plain function keys, and each further block of
+    // twelve adds a modifier combination, as in xterm.
+    if (std.mem.startsWith(u8, name, "kf")) {
+        const n = std.fmt.parseInt(usize, name[2..], 10) catch return null;
+        if (n < 1) return null;
+        const fkeys = [_]key.Key{ .f1, .f2, .f3, .f4, .f5, .f6, .f7, .f8, .f9, .f10, .f11, .f12 };
+        const blocks = [_]key.Mods{
+            .{},
+            .{ .shift = true },
+            .{ .ctrl = true },
+            .{ .ctrl = true, .shift = true },
+            .{ .alt = true },
+            .{ .alt = true, .shift = true },
+        };
+        const block = (n - 1) / fkeys.len;
+        if (block >= blocks.len) return null;
+        return .{ .key = fkeys[(n - 1) % fkeys.len], .mods = blocks[block] };
+    }
+
+    // The modified editing and cursor keys: kUP is shift+up, and kUP3
+    // through kUP7 carry the xterm modifier parameter as a suffix.
+    const Modified = struct { []const u8, key.Key };
+    const modified = [_]Modified{
+        .{ "kDC", .delete },
+        .{ "kDN", .arrow_down },
+        .{ "kEND", .end },
+        .{ "kHOM", .home },
+        .{ "kIC", .insert },
+        .{ "kLFT", .arrow_left },
+        .{ "kNXT", .page_down },
+        .{ "kPRV", .page_up },
+        .{ "kRIT", .arrow_right },
+        .{ "kUP", .arrow_up },
+    };
+    for (modified) |entry| {
+        if (!std.mem.startsWith(u8, name, entry[0])) continue;
+        const suffix = name[entry[0].len..];
+        const mods: key.Mods = if (suffix.len == 0) .{ .shift = true } else if (suffix.len == 1) switch (suffix[0]) {
+            '3' => .{ .alt = true },
+            '4' => .{ .alt = true, .shift = true },
+            '5' => .{ .ctrl = true },
+            '6' => .{ .ctrl = true, .shift = true },
+            '7' => .{ .ctrl = true, .alt = true },
+            else => continue,
+        } else continue;
+        return .{ .key = entry[1], .mods = mods };
+    }
+
+    return null;
+}
+
+/// Decode the escapes a terminfo key capability uses: `\E` for ESC and
+/// `^?` for DEL.
+fn terminfoUnescape(buf: []u8, value: []const u8) []const u8 {
+    var i: usize = 0;
+    var len: usize = 0;
+    while (i < value.len) : (len += 1) {
+        if (std.mem.startsWith(u8, value[i..], "\\E")) {
+            buf[len] = 0x1b;
+            i += 2;
+        } else if (std.mem.startsWith(u8, value[i..], "^?")) {
+            buf[len] = 0x7f;
+            i += 2;
+        } else {
+            buf[len] = value[i];
+            i += 1;
+        }
+    }
+    return buf[0..len];
+}
