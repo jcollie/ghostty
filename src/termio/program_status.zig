@@ -144,6 +144,11 @@ pub const Record = struct {
 
     source: Source = .program_status,
 
+    /// The work is paused: an OSC 9;4 pause report. OSC 7501 has no
+    /// paused state, so such a record is `working` and the apprt may
+    /// show it differently.
+    paused: bool = false,
+
     /// The memory behind every string of this record.
     buf: []u8 = &.{},
 };
@@ -252,18 +257,18 @@ pub const Store = struct {
     ) Allocator.Error!bool {
         if (self.seen_program_status) return false;
 
-        const state: State, const progress: ?u8 = switch (report.state) {
+        const state: State, const progress: ?u8, const paused: bool = switch (report.state) {
             .remove => {
                 const i = self.find("") orelse return false;
                 self.removeAt(alloc, i);
                 return true;
             },
-            .set => .{ .working, report.progress },
-            .indeterminate => .{ .working, null },
-            // OSC 7501 has no paused state, so a paused bar is shown as
-            // working at its last percentage.
-            .pause => .{ .working, report.progress },
-            .@"error" => .{ .@"error", null },
+            .set => .{ .working, report.progress, false },
+            .indeterminate => .{ .working, null, false },
+            // OSC 7501 has no paused state, so a paused bar is working at
+            // its last percentage, marked as paused.
+            .pause => .{ .working, report.progress, true },
+            .@"error" => .{ .@"error", null, false },
         };
 
         try self.put(alloc, .{
@@ -272,6 +277,7 @@ pub const Store = struct {
             .progress = if (progress) |p| @min(p, 100) else null,
             .updated = undefined,
             .source = .progress_report,
+            .paused = paused,
         });
 
         self.progress_report_deadline = now + progress_report_timeout_ms;
@@ -866,10 +872,16 @@ test "program status store: progress reports map onto the root record" {
     _ = try s.applyProgressReport(alloc, .{ .state = .indeterminate }, 0);
     try testing.expectEqual(@as(?u8, null), s.get("").?.progress);
 
+    try testing.expect(!s.get("").?.paused);
+
     _ = try s.applyProgressReport(alloc, .{ .state = .pause, .progress = 70 }, 0);
     r = s.get("").?;
     try testing.expectEqual(State.working, r.state);
     try testing.expectEqual(@as(?u8, 70), r.progress);
+    try testing.expect(r.paused);
+
+    _ = try s.applyProgressReport(alloc, .{ .state = .set, .progress = 75 }, 0);
+    try testing.expect(!s.get("").?.paused);
 
     _ = try s.applyProgressReport(alloc, .{ .state = .@"error", .progress = 70 }, 0);
     r = s.get("").?;

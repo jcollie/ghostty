@@ -1170,6 +1170,7 @@ pub const Surface = extern struct {
                     .state = r.state,
                     .kind = r.kind,
                     .progress = r.progress,
+                    .paused = r.paused,
                 };
 
                 const label = r.title orelse entry.app orelse "";
@@ -1277,9 +1278,19 @@ pub const Surface = extern struct {
             progress_bar.as(gtk.Widget).removeCssClass("error");
         }
 
+        // Paused work is shown in amber.
+        if (summary.paused) {
+            progress_bar.as(gtk.Widget).addCssClass("pause");
+        } else {
+            progress_bar.as(gtk.Widget).removeCssClass("pause");
+        }
+
         if (summary.progress) |progress| {
             self.stopProgressPulse();
             progress_bar.setFraction(computeFraction(progress));
+        } else if (summary.paused) {
+            // Paused work isn't moving, so keep the bar where it was.
+            self.stopProgressPulse();
         } else if (summary.state == .@"error") {
             // Failed work has stopped, so don't pulse as if it hadn't.
             self.stopProgressPulse();
