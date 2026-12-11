@@ -19,6 +19,9 @@ pub const Summary = struct {
     kind: ?Kind = null,
     progress: ?u8 = null,
 
+    /// The work is paused (OSC 9;4 only).
+    paused: bool = false,
+
     /// The summary that wants the user's attention most, as the core
     /// ranks records. Ties go to `a`.
     pub fn moreUrgent(a: ?Summary, b: ?Summary) ?Summary {
