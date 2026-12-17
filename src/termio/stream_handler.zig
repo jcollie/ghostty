@@ -436,6 +436,7 @@ pub const StreamHandler = struct {
             .title_push,
             .title_pop,
             .osc_unknown,
+            .program_resume,
             => {},
         }
     }
