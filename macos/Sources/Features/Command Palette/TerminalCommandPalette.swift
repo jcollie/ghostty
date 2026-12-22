@@ -96,7 +96,7 @@ struct TerminalCommandPaletteView: View {
             // convey it'll go all the way through.
             let title: String
             if case .updateAvailable = updateViewModel.state {
-                title = "Update Ghostty and Restart"
+                title = Ghostty.i18n("macos-update-status.install")
             } else {
                 title = updateViewModel.text
             }
@@ -114,8 +114,8 @@ struct TerminalCommandPaletteView: View {
 
         if updateViewModel.state.isCancellable {
             options.append(CommandOption(
-                title: "Cancel or Skip Update",
-                description: "Dismiss the current update process"
+                title: Ghostty.i18n("macos-update-status.cancel"),
+                description: Ghostty.i18n("macos-update-status.cancel-description")
             ) {
                 updateViewModel.state.cancel()
             })
@@ -157,7 +157,7 @@ struct TerminalCommandPaletteView: View {
                 } else if !terminalTitle.isEmpty {
                     displayTitle = terminalTitle
                 } else {
-                    displayTitle = "Untitled"
+                    displayTitle = Ghostty.i18n("command-palette.untitled")
                 }
                 let pwd = surface.pwd?.abbreviatedPath
                 let subtitle: String? = if let pwd, !displayTitle.contains(pwd) {
@@ -167,7 +167,7 @@ struct TerminalCommandPaletteView: View {
                 }
 
                 return CommandOption(
-                    title: "Focus: \(displayTitle)",
+                    title: Ghostty.i18n("command-palette.focus", ["title": .string(displayTitle)]),
                     subtitle: subtitle,
                     leadingIcon: "rectangle.on.rectangle",
                     leadingColor: displayColor?.displayColor.map { Color($0) },

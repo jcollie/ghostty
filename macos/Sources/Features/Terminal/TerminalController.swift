@@ -312,7 +312,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
         // Setup our undo
         if let undoManager = c.undoManager {
-            undoManager.setActionName("New Window")
+            undoManager.setActionName(Ghostty.i18n("macos-undo-action.new-window"))
             undoManager.registerUndo(
                 withTarget: c,
                 expiresAfter: c.undoExpiration
@@ -387,7 +387,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
         // Setup our undo
         if let undoManager = c.undoManager {
-            undoManager.setActionName("New Window")
+            undoManager.setActionName(Ghostty.i18n("macos-undo-action.new-window"))
             undoManager.registerUndo(
                 withTarget: c,
                 expiresAfter: c.undoExpiration
@@ -433,9 +433,9 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         if let fullscreenStyle = parentController.fullscreenStyle,
            fullscreenStyle.isFullscreen && !fullscreenStyle.supportsTabs {
             let alert = NSAlert()
-            alert.messageText = "Cannot Create New Tab"
-            alert.informativeText = "New tabs are unsupported while in non-native fullscreen. Exit fullscreen and try again."
-            alert.addButton(withTitle: "OK")
+            alert.messageText = Ghostty.i18n("macos-new-tab-error")
+            alert.informativeText = Ghostty.i18n("macos-new-tab-error.fullscreen")
+            alert.addButton(withTitle: Ghostty.i18n("macos-new-tab-error.ok"))
             alert.alertStyle = .warning
             alert.beginSheetModal(for: parent)
             return nil
@@ -525,7 +525,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
         // Setup our undo
         if let undoManager = parentController.undoManager {
-            undoManager.setActionName("New Tab")
+            undoManager.setActionName(Ghostty.i18n("macos-undo-action.new-tab"))
             undoManager.registerUndo(
                 withTarget: controller,
                 expiresAfter: controller.undoExpiration
@@ -733,7 +733,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         // Undo
         if let undoManager, let undoState {
             // Register undo action to restore the tab
-            undoManager.setActionName("Close Tab")
+            undoManager.setActionName(Ghostty.i18n("macos-undo-action.close-tab"))
             undoManager.registerUndo(
                 withTarget: ghostty,
                 expiresAfter: undoExpiration
@@ -799,7 +799,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         if let undoManager {
-            undoManager.setActionName("Close Other Tabs")
+            undoManager.setActionName(Ghostty.i18n("macos-undo-action.close-other-tabs"))
 
             // We need to register an undo that refocuses this window. Otherwise, the
             // undo operation above for each tab will steal focus.
@@ -842,7 +842,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         if let undoManager {
-            undoManager.setActionName("Close Tabs to the Right")
+            undoManager.setActionName(Ghostty.i18n("macos-undo-action.close-tabs-right"))
 
             undoManager.registerUndo(
                 withTarget: self,
@@ -900,7 +900,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             // No tabs, just save this window's state
             if let undoState {
                 // Register undo action to restore the window
-                undoManager.setActionName("Close Window")
+                undoManager.setActionName(Ghostty.i18n("macos-undo-action.close-window"))
                 undoManager.registerUndo(
                     withTarget: ghostty,
                     expiresAfter: undoExpiration) { ghostty in
@@ -956,7 +956,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         // Register undo action to restore all windows
         guard !undoStates.isEmpty else { return }
 
-        undoManager.setActionName("Close Window")
+        undoManager.setActionName(Ghostty.i18n("macos-undo-action.close-window"))
         undoManager.registerUndo(
             withTarget: ghostty,
             expiresAfter: undoExpiration
@@ -1013,10 +1013,10 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         let alert = NSAlert()
-        alert.messageText = "Close All Windows?"
-        alert.informativeText = "All terminal sessions will be terminated."
-        alert.addButton(withTitle: "Close All Windows")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Ghostty.i18n("macos-close-confirm-dialog.all-windows")
+        alert.informativeText = Ghostty.i18n("macos-close-confirm-dialog.all-windows-body")
+        alert.addButton(withTitle: Ghostty.i18n("macos-close-confirm-dialog.close-all-windows"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-close-confirm-dialog.cancel"))
         alert.alertStyle = .warning
         alert.beginSheetModal(for: confirmWindow, completionHandler: { response in
             if response == .alertFirstButtonReturn {
@@ -1032,7 +1032,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         let undoManager = (NSApp.delegate as? AppDelegate)?.undoManager
         undoManager?.beginUndoGrouping()
         all.forEach { $0.closeWindowImmediately() }
-        undoManager?.setActionName("Close All Windows")
+        undoManager?.setActionName(Ghostty.i18n("macos-undo-action.close-all-windows"))
         undoManager?.endUndoGrouping()
     }
 
@@ -1364,8 +1364,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         confirmClose(
-            messageText: "Close Tab?",
-            informativeText: "The terminal still has a running process. If you close the tab the process will be killed."
+            messageText: Ghostty.i18n("macos-close-confirm-dialog.tab"),
+            informativeText: Ghostty.i18n("macos-close-confirm-dialog.tab-body")
         ) {
             self.closeTabImmediately()
         }
@@ -1396,8 +1396,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         confirmClose(
-            messageText: "Close Other Tabs?",
-            informativeText: "At least one other tab still has a running process. If you close the tab the process will be killed."
+            messageText: Ghostty.i18n("macos-close-confirm-dialog.other-tabs"),
+            informativeText: Ghostty.i18n("macos-close-confirm-dialog.other-tabs-body")
         ) {
             self.closeOtherTabsImmediately()
         }
@@ -1425,8 +1425,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         confirmClose(
-            messageText: "Close Tabs on the Right?",
-            informativeText: "At least one tab to the right still has a running process. If you close the tab the process will be killed."
+            messageText: Ghostty.i18n("macos-close-confirm-dialog.tabs-right"),
+            informativeText: Ghostty.i18n("macos-close-confirm-dialog.tabs-right-body")
         ) {
             self.closeTabsOnTheRightImmediately()
         }
@@ -1486,8 +1486,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             // We call confirmClose on the proper controller so the alert is
             // attached to the window that needs confirmation.
             confirmControllers[0].confirmClose(
-                messageText: "Close Window?",
-                informativeText: "All terminal sessions in this window will be terminated.",
+                messageText: Ghostty.i18n("macos-close-confirm-dialog.window"),
+                informativeText: Ghostty.i18n("macos-close-confirm-dialog.window-body"),
             ) {
                 self.closeWindowImmediately()
             }
@@ -1496,8 +1496,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
         Task {
             let alert = NSAlert.reviewWindowsAlert(
-                messageText: "You have \(confirmControllers.count) windows with running processes. Do you want to review these windows before closing?",
-                terminateNowButtonTitle: "Close"
+                messageText: Ghostty.i18n(
+                    "macos-review-windows-dialog.closing",
+                    ["count": .number(Double(confirmControllers.count))]
+                ),
+                terminateNowButtonTitle: Ghostty.i18n("macos-review-windows-dialog.close")
             )
             switch await alert.beginSheetModal(for: window) {
             case .alertFirstButtonReturn:
@@ -1513,8 +1516,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     private func reviewWindows(_ controllers: [TerminalController], window: NSWindow) async {
         for controller in controllers {
             let response = await controller.confirmCloseAsync(
-                messageText: "Close Window?",
-                informativeText: "All terminal sessions in this window will be terminated.",
+                messageText: Ghostty.i18n("macos-close-confirm-dialog.window"),
+                informativeText: Ghostty.i18n("macos-close-confirm-dialog.window-body"),
             )
 
             if [.OK, .alertFirstButtonReturn].contains(response) {

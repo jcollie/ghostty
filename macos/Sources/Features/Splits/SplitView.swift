@@ -158,27 +158,27 @@ struct SplitView<L: View, R: View>: View {
     private var splitViewLabel: String {
         switch direction {
         case .horizontal:
-            return "Horizontal split view"
+            return Ghostty.i18n("macos-accessibility.horizontal-split")
         case .vertical:
-            return "Vertical split view"
+            return Ghostty.i18n("macos-accessibility.vertical-split")
         }
     }
 
     private var leftPaneLabel: String {
         switch direction {
         case .horizontal:
-            return "Left pane"
+            return Ghostty.i18n("macos-accessibility.left-pane")
         case .vertical:
-            return "Top pane"
+            return Ghostty.i18n("macos-accessibility.top-pane")
         }
     }
 
     private var rightPaneLabel: String {
         switch direction {
         case .horizontal:
-            return "Right pane"
+            return Ghostty.i18n("macos-accessibility.right-pane")
         case .vertical:
-            return "Bottom pane"
+            return Ghostty.i18n("macos-accessibility.bottom-pane")
         }
     }
 }

@@ -377,7 +377,12 @@ extension Ghostty {
             // representation when there is one and summarize the rest.
             let display = reps.first(where: { $0.mime == "text/plain" })
                 .flatMap { String(data: $0.data, encoding: .utf8) }
-                ?? reps.map { "\($0.mime) (\($0.data.count) bytes)" }.joined(separator: "\n")
+                ?? reps.map {
+                    Ghostty.i18n(
+                        "macos-clipboard-confirm-dialog.other-data",
+                        ["mime": .string($0.mime), "bytes": .number(Double($0.data.count))]
+                    )
+                }.joined(separator: "\n")
 
             // Decode an image representation so the dialog can preview
             // exactly what would be disclosed rather than a byte count.
@@ -961,9 +966,9 @@ extension Ghostty {
                 guard let appState = self.appState(fromView: surfaceView) else { return }
                 guard appState.config.windowDecorations else {
                     let alert = NSAlert()
-                    alert.messageText = "Tabs are disabled"
-                    alert.informativeText = "Enable window decorations to use tabs"
-                    alert.addButton(withTitle: "OK")
+                    alert.messageText = Ghostty.i18n("macos-tabs-disabled-error")
+                    alert.informativeText = Ghostty.i18n("macos-tabs-disabled-error.body")
+                    alert.addButton(withTitle: Ghostty.i18n("macos-tabs-disabled-error.ok"))
                     alert.alertStyle = .warning
                     _ = alert.runModal()
                     return
@@ -1670,11 +1675,11 @@ extension Ghostty {
                 if actions.contains(.notify) {
                     let title: String
                     if v.exit_code < 0 {
-                        title = "Command Finished"
+                        title = Ghostty.i18n("command-finished-notification.finished")
                     } else if v.exit_code == 0 {
-                        title = "Command Succeeded"
+                        title = Ghostty.i18n("command-finished-notification.succeeded")
                     } else {
-                        title = "Command Failed"
+                        title = Ghostty.i18n("command-finished-notification.failed")
                     }
 
                     let body: String
@@ -1686,9 +1691,15 @@ extension Ghostty {
                         )
                     )
                     if v.exit_code < 0 {
-                        body = "Command took \(formattedDuration)."
+                        body = Ghostty.i18n(
+                            "command-finished-notification.body",
+                            ["duration": .string(formattedDuration)]
+                        )
                     } else {
-                        body = "Command took \(formattedDuration) and exited with code \(v.exit_code)."
+                        body = Ghostty.i18n(
+                            "command-finished-notification.body-with-code",
+                            ["duration": .string(formattedDuration), "code": .number(Double(v.exit_code))]
+                        )
                     }
 
                     showDesktopNotification(

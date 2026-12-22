@@ -16,10 +16,10 @@ struct ConfigurationErrorsView<ViewModel: ConfigurationErrorsViewModel>: View {
                     .padding()
                     .frame(alignment: .center)
 
-                Text("""
-                    ^[\(model.errors.count) error(s) were](inflect: true) found while loading the configuration. \
-                    Please review the errors below and reload your configuration or ignore the erroneous lines.
-                    """)
+                Text(Ghostty.i18n(
+                    "macos-config-errors-dialog",
+                    ["count": .number(Double(model.errors.count))]
+                ))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
             }
@@ -45,9 +45,9 @@ struct ConfigurationErrorsView<ViewModel: ConfigurationErrorsViewModel>: View {
 
             HStack {
                 Spacer()
-                Button("Ignore") { model.errors = [] }
+                Button(Ghostty.i18n("config-errors-dialog.ignore")) { model.errors = [] }
                     .keyboardShortcut(.cancelAction)
-                Button("Reload Configuration") { reloadConfig() }
+                Button(Ghostty.i18n("config-errors-dialog.reload")) { reloadConfig() }
                     .keyboardShortcut(.defaultAction)
             }
             .controlSize(.large)

@@ -31,9 +31,12 @@ extension Ghostty {
                     formatter.unitOptions = .providedUnit
                 }
                 formatter.locale = .init(identifier: "en_US")
-                text = "Process exited after **`\(formatter.string(from: measure))`**. Press any key to close the terminal."
+                text = Ghostty.i18n(
+                    "macos-child-exited.exited-after",
+                    ["duration": .string(formatter.string(from: measure))]
+                )
             } else {
-                text = "Process exited. Press any key to close the terminal."
+                text = Ghostty.i18n("macos-child-exited.exited")
             }
             self.level = level
         }

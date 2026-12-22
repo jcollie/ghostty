@@ -244,6 +244,12 @@ class AppDelegate: NSObject,
         // Store our start time
         applicationLaunchTime = ProcessInfo.processInfo.systemUptime
 
+        // Title the main menu's items in the user's language. MainMenu.xib
+        // names each item's message in its identifier.
+        if let mainMenu = NSApp.mainMenu {
+            Ghostty.translate(menu: mainMenu)
+        }
+
         // Check if secure input was enabled when we last quit.
         if UserDefaults.ghostty.bool(forKey: "SecureInput") != SecureInput.shared.enabled {
             toggleSecureInput(self)
@@ -321,7 +327,7 @@ class AppDelegate: NSObject,
 
         // Configure user notifications
         let actions = [
-            UNNotificationAction(identifier: Ghostty.userNotificationActionShow, title: "Show")
+            UNNotificationAction(identifier: Ghostty.userNotificationActionShow, title: Ghostty.i18n("macos-notification.show"))
         ]
 
         let center = UNUserNotificationCenter.current()
@@ -549,9 +555,9 @@ class AppDelegate: NSObject,
                 // `debugDescription` makes the hidden characters visible in the log.
                 Self.logger.warning("refusing to execute file with control characters path=\(filename.debugDescription, privacy: .public)")
                 let alert = NSAlert()
-                alert.messageText = "Cannot Execute File"
-                alert.informativeText = "This file's path contains hidden control characters, which could make Ghostty run a different command than the one shown."
-                alert.addButton(withTitle: "OK")
+                alert.messageText = Ghostty.i18n("macos-execute-file-dialog.refused")
+                alert.informativeText = Ghostty.i18n("macos-execute-file-dialog.refused-body")
+                alert.addButton(withTitle: Ghostty.i18n("macos-execute-file-dialog.ok"))
                 alert.alertStyle = .warning
                 alert.runModal()
                 return false
@@ -579,9 +585,9 @@ class AppDelegate: NSObject,
             // may want to show this as a sheet on the focused window (especially if we're
             // opening a tab). I'm not sure.
             let alert = NSAlert()
-            alert.messageText = "Allow Ghostty to execute \"\(filename)\"?"
-            alert.addButton(withTitle: "Allow")
-            alert.addButton(withTitle: "Cancel")
+            alert.messageText = Ghostty.i18n("macos-execute-file-dialog", ["path": .string(filename)])
+            alert.addButton(withTitle: Ghostty.i18n("macos-execute-file-dialog.allow"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-execute-file-dialog.cancel"))
             alert.alertStyle = .warning
             switch alert.runModal() {
             case .alertFirstButtonReturn:
@@ -1188,8 +1194,8 @@ extension AppDelegate {
     }
 
     private func reloadDockMenu() {
-        let newWindow = NSMenuItem(title: "New Window", action: #selector(newWindow), keyEquivalent: "")
-        let newTab = NSMenuItem(title: "New Tab", action: #selector(newTab), keyEquivalent: "")
+        let newWindow = NSMenuItem(title: Ghostty.i18n("macos-dock-menu.new-window"), action: #selector(newWindow), keyEquivalent: "")
+        let newTab = NSMenuItem(title: Ghostty.i18n("macos-dock-menu.new-tab"), action: #selector(newTab), keyEquivalent: "")
 
         dockMenu.removeAllItems()
         dockMenu.addItem(newWindow)
@@ -1355,12 +1361,11 @@ extension AppDelegate {
             guard let error else { return }
             Task { @MainActor in
                 let alert = NSAlert()
-                alert.messageText = "Failed to Set Default Terminal"
-                alert.informativeText = """
-                Ghostty could not be set as the default terminal application.
-
-                Error: \(error.localizedDescription)
-                """
+                alert.messageText = Ghostty.i18n("macos-default-terminal-error")
+                alert.informativeText = [
+                    Ghostty.i18n("macos-default-terminal-error.body"),
+                    Ghostty.i18n("macos-default-terminal-error.error", ["error": .string(error.localizedDescription)]),
+                ].joined(separator: "\n\n")
                 alert.alertStyle = .warning
                 alert.runModal()
             }
@@ -1383,18 +1388,20 @@ extension AppDelegate: NSMenuItemValidation {
             return NSApp.keyWindow is TerminalWindow
 
         case #selector(undo(_:)):
-            if undoManager.canUndo {
-                item.title = "Undo \(undoManager.undoActionName)"
+            let undoName = undoManager.undoActionName
+            if undoManager.canUndo && !undoName.isEmpty {
+                item.title = Ghostty.i18n("macos-menu-edit.undo-action", ["action": .string(undoName)])
             } else {
-                item.title = "Undo"
+                item.title = Ghostty.i18n("macos-menu-edit.undo")
             }
             return undoManager.canUndo
 
         case #selector(redo(_:)):
-            if undoManager.canRedo {
-                item.title = "Redo \(undoManager.redoActionName)"
+            let redoName = undoManager.redoActionName
+            if undoManager.canRedo && !redoName.isEmpty {
+                item.title = Ghostty.i18n("macos-menu-edit.redo-action", ["action": .string(redoName)])
             } else {
-                item.title = "Redo"
+                item.title = Ghostty.i18n("macos-menu-edit.redo")
             }
             return undoManager.canRedo
 
@@ -1419,9 +1426,9 @@ extension AppDelegate {
         if controllersNeedConfirmation.count == 1 {
             Task {
                 let response = await controllersNeedConfirmation[0].confirmCloseAsync(
-                    messageText: "Quit Ghostty?",
-                    informativeText: "The terminal still has a running process. If you quit, the process will be killed.",
-                    confirmButtonTitle: "Terminate",
+                    messageText: Ghostty.i18n("macos-close-confirm-dialog.quit"),
+                    informativeText: Ghostty.i18n("macos-close-confirm-dialog.quit-body"),
+                    confirmButtonTitle: Ghostty.i18n("macos-close-confirm-dialog.terminate"),
                 )
 
                 if [.OK, .alertFirstButtonReturn].contains(response) {
@@ -1434,7 +1441,10 @@ extension AppDelegate {
             return .terminateLater
         } else {
             let alert = NSAlert.reviewWindowsAlert(
-                messageText: "You have \(controllersNeedConfirmation.count) windows with running processes. Do you want to review these windows before quitting?"
+                messageText: Ghostty.i18n(
+                    "macos-review-windows-dialog.quitting",
+                    ["count": .number(Double(controllersNeedConfirmation.count))]
+                )
             )
 
             switch alert.runModal() {
@@ -1453,9 +1463,9 @@ extension AppDelegate {
         Task {
             for controller in controllers {
                 let response = await controller.confirmCloseAsync(
-                    messageText: "Quit Ghostty?",
-                    informativeText: "The terminal still has a running process. If you quit, the process will be killed.",
-                    confirmButtonTitle: "Terminate",
+                    messageText: Ghostty.i18n("macos-close-confirm-dialog.quit"),
+                    informativeText: Ghostty.i18n("macos-close-confirm-dialog.quit-body"),
+                    confirmButtonTitle: Ghostty.i18n("macos-close-confirm-dialog.terminate"),
                 )
 
                 if [.OK, .alertFirstButtonReturn].contains(response) {

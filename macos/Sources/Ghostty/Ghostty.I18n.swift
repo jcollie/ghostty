@@ -67,14 +67,20 @@ extension Ghostty {
     /// Set the title of every item in `menu`, and in its submenus, whose
     /// identifier is a message identifier, from the catalog. MainMenu.xib
     /// gives each translatable item one, with its English as the title.
+    ///
+    /// Items with other identifiers -- the reverse-DNS ones code gives the
+    /// items it inserts (NSMenu+Extension.swift) -- are left alone: the
+    /// catalog hands an unknown identifier back unchanged.
     @MainActor
     static func translate(menu: NSMenu) {
         for item in menu.items {
             if let id = item.identifier?.rawValue {
                 let title = lookup(id)
-                item.title = title
-                // A menu bar item shows its submenu's title.
-                item.submenu?.title = title
+                if title != id {
+                    item.title = title
+                    // A menu bar item shows its submenu's title.
+                    item.submenu?.title = title
+                }
             }
             if let submenu = item.submenu {
                 translate(menu: submenu)

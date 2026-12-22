@@ -16,25 +16,25 @@ enum TerminalTabColor: Int, CaseIterable, Codable {
     var localizedName: String {
         switch self {
         case .none:
-            return "None"
+            return Ghostty.i18n("macos-tab-menu.none")
         case .blue:
-            return "Blue"
+            return Ghostty.i18n("macos-tab-menu.blue")
         case .purple:
-            return "Purple"
+            return Ghostty.i18n("macos-tab-menu.purple")
         case .pink:
-            return "Pink"
+            return Ghostty.i18n("macos-tab-menu.pink")
         case .red:
-            return "Red"
+            return Ghostty.i18n("macos-tab-menu.red")
         case .orange:
-            return "Orange"
+            return Ghostty.i18n("macos-tab-menu.orange")
         case .yellow:
-            return "Yellow"
+            return Ghostty.i18n("macos-tab-menu.yellow")
         case .green:
-            return "Green"
+            return Ghostty.i18n("macos-tab-menu.green")
         case .teal:
-            return "Teal"
+            return Ghostty.i18n("macos-tab-menu.teal")
         case .graphite:
-            return "Graphite"
+            return Ghostty.i18n("macos-tab-menu.graphite")
         }
     }
 
@@ -120,7 +120,7 @@ struct TabColorMenuView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("Tab Color")
+            Text(Ghostty.i18n("macos-tab-menu.color"))
                 .padding(.bottom, 2)
 
             ForEach(Self.paletteRows, id: \.self) { row in

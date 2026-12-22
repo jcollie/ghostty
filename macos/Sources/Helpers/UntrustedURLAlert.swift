@@ -5,20 +5,22 @@ enum UntrustedURLAlert {
     static func presentConfirmation(for url: URL, displayString: String) {
         deferPresentation {
             let workspace = NSWorkspace.shared
-            let handler = workspace.urlForApplication(toOpen: url)
-                .map { "\u{201c}\($0.deletingPathExtension().lastPathComponent)\u{201d}" }
-                ?? "the default application"
+            let body = workspace.urlForApplication(toOpen: url)
+                .map {
+                    Ghostty.i18n(
+                        "macos-open-link-dialog.body",
+                        ["app": .string($0.deletingPathExtension().lastPathComponent)]
+                    )
+                }
+                ?? Ghostty.i18n("macos-open-link-dialog.body-default-app")
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.icon = NSImage(named: NSImage.cautionName)
-            alert.messageText = "Open Link from Terminal Output?"
-            alert.informativeText = """
-            This link will open in \(handler). Only continue if you recognize \
-            and trust the destination.
-            """
+            alert.messageText = Ghostty.i18n("macos-open-link-dialog")
+            alert.informativeText = body
             alert.accessoryView = targetView(displayString)
-            alert.addButton(withTitle: "Cancel")
-            alert.addButton(withTitle: "Open Link")
+            alert.addButton(withTitle: Ghostty.i18n("macos-open-link-dialog.cancel"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-open-link-dialog.open"))
 
             present(alert) { response in
                 // Cancel is deliberately the default action.
@@ -36,11 +38,11 @@ enum UntrustedURLAlert {
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.icon = NSImage(named: NSImage.cautionName)
-            alert.messageText = "Ghostty Blocked This Link"
+            alert.messageText = Ghostty.i18n("macos-blocked-link-dialog")
             alert.informativeText = reason.message
             alert.accessoryView = targetView(displayString)
-            alert.addButton(withTitle: "OK")
-            alert.addButton(withTitle: "Copy Link")
+            alert.addButton(withTitle: Ghostty.i18n("macos-blocked-link-dialog.ok"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-blocked-link-dialog.copy"))
 
             present(alert) { response in
                 // Keep blocked targets out of Launch Services. Copying the

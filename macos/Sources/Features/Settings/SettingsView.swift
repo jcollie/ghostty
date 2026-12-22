@@ -12,9 +12,8 @@ struct SettingsView: View {
                 .frame(width: 128, height: 128)
 
             VStack(alignment: .leading) {
-                Text("Coming Soon. 🚧").font(.title)
-                Text("You can't configure settings in the GUI yet. To modify settings, " +
-                     "edit the file at $HOME/.config/ghostty/config.ghostty and restart Ghostty.")
+                Text(Ghostty.i18n("macos-settings")).font(.title)
+                Text(Ghostty.i18n("macos-settings.body"))
                 .multilineTextAlignment(.leading)
                 .lineLimit(nil)
             }

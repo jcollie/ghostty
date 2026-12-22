@@ -21,13 +21,13 @@ struct CyclingIconView: View {
         }
         .contextMenu {
             if let currentIcon = viewModel.currentIcon {
-                Button("Copy Icon Config") {
+                Button(Ghostty.i18n("macos-about.copy-icon-config")) {
                     NSPasteboard.general.setString("macos-icon = \(currentIcon.rawValue)", forType: .string)
                 }
             }
         }
-        .accessibilityLabel("Ghostty Application Icon")
-        .accessibilityHint("Click to cycle through icon variants")
+        .accessibilityLabel(Ghostty.i18n("macos-about.icon"))
+        .accessibilityHint(Ghostty.i18n("macos-about.icon-hint"))
     }
 
     @ViewBuilder

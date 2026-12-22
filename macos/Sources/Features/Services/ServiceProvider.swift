@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 
 class ServiceProvider: NSObject {
-    static private let errorNoString = NSString(string: "Could not load any text from the clipboard.")
+    static private var errorNoString: NSString { NSString(string: Ghostty.i18n("macos-services-error")) }
 
     /// The target for an open operation
     private enum OpenTarget {

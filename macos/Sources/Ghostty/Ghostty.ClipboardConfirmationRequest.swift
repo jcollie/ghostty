@@ -29,19 +29,11 @@ extension Ghostty {
         func text() -> String {
             switch self {
             case .paste:
-                return """
-                Pasting this text to the terminal may be dangerous as it looks like some commands may be executed.
-                """
+                return Ghostty.i18n("macos-clipboard-confirm-dialog.paste-body")
             case .osc_52_read, .kitty_read:
-                return """
-                An application is attempting to read from the clipboard.
-                The current clipboard contents are shown below.
-                """
+                return Ghostty.i18n("macos-clipboard-confirm-dialog.read-body")
             case .osc_52_write, .kitty_write:
-                return """
-                An application is attempting to write to the clipboard.
-                The content to write is shown below.
-                """
+                return Ghostty.i18n("macos-clipboard-confirm-dialog.write-body")
             }
         }
 

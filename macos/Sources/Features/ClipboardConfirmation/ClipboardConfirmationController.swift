@@ -50,9 +50,9 @@ class ClipboardConfirmationController: NSWindowController {
     private func configure(_ window: NSWindow) {
         switch confirmation.kind {
         case .paste:
-            window.title = "Warning: Potentially Unsafe Paste"
+            window.title = Ghostty.i18n("clipboard-confirm-dialog.unsafe-paste-heading")
         case .osc_52_read, .osc_52_write, .kitty_read, .kitty_write:
-            window.title = "Authorize Clipboard Access"
+            window.title = Ghostty.i18n("clipboard-confirm-dialog")
         }
 
         window.contentView = NSHostingView(rootView: ClipboardConfirmationView(

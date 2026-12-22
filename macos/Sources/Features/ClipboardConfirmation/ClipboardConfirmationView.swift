@@ -14,15 +14,15 @@ struct ClipboardConfirmationView: View {
         static func text(_ action: Action, _ reason: Ghostty.ClipboardRequest) -> String {
             switch (action, reason) {
             case (.cancel, .paste):
-                return "Cancel"
+                return Ghostty.i18n("macos-clipboard-confirm-dialog.cancel")
             case (.cancel, .osc_52_read), (.cancel, .osc_52_write),
                  (.cancel, .kitty_read), (.cancel, .kitty_write):
-                return "Deny"
+                return Ghostty.i18n("macos-clipboard-confirm-dialog.deny")
             case (.confirm, .paste):
-                return "Paste"
+                return Ghostty.i18n("macos-clipboard-confirm-dialog.paste")
             case (.confirm, .osc_52_read), (.confirm, .osc_52_write),
                  (.confirm, .kitty_read), (.confirm, .kitty_write):
-                return "Allow"
+                return Ghostty.i18n("macos-clipboard-confirm-dialog.allow")
             }
         }
     }
@@ -77,7 +77,7 @@ struct ClipboardConfirmationView: View {
             }
 
             if canRemember {
-                Toggle("Remember this choice for the session", isOn: $remember)
+                Toggle(Ghostty.i18n("macos-clipboard-confirm-dialog.remember"), isOn: $remember)
                     .padding(.top, 4)
             }
 

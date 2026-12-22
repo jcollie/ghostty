@@ -83,8 +83,8 @@ import SwiftUI
         #expect(center.entries.count == 2)
 
         viewModel.state = .downloading(.init(cancel: {}, expectedLength: 1000, progress: 500))
-        #expect(center.primary?.content.text == "Downloading: 50%")
-        #expect(center.primary?.content.reservedWidthText == "Downloading: 100%")
+        #expect(center.primary?.content.text.withoutIsolates == "Downloading: 50%")
+        #expect(center.primary?.content.reservedWidthText?.withoutIsolates == "Downloading: 100%")
 
         viewModel.state = .idle
         #expect(center.primary?.category == Self.normalA)

@@ -310,7 +310,7 @@ class BaseTerminalController: NSWindowController,
             newTree,
             moveFocusTo: newView,
             moveFocusFrom: oldView,
-            undoAction: "New Split")
+            undoAction: Ghostty.i18n("macos-undo-action.new-split"))
 
         return newView
     }
@@ -376,7 +376,7 @@ class BaseTerminalController: NSWindowController,
     func confirmCloseAsync(
         messageText: String,
         informativeText: String,
-        confirmButtonTitle: String = "Close",
+        confirmButtonTitle: String = Ghostty.i18n("macos-close-confirm-dialog.close"),
     ) async -> NSApplication.ModalResponse? {
         // If we already have an alert, we need to wait for that one.
         guard alert == nil else { return nil }
@@ -393,7 +393,7 @@ class BaseTerminalController: NSWindowController,
         alert.messageText = messageText
         alert.informativeText = informativeText
         alert.addButton(withTitle: confirmButtonTitle)
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: Ghostty.i18n("macos-close-confirm-dialog.cancel"))
         alert.alertStyle = .warning
         // Store our alert so we only ever show one.
         self.alert = alert
@@ -409,7 +409,7 @@ class BaseTerminalController: NSWindowController,
     func confirmClose(
         messageText: String,
         informativeText: String,
-        confirmButtonTitle: String = "Close",
+        confirmButtonTitle: String = Ghostty.i18n("macos-close-confirm-dialog.close"),
         completion: @escaping () -> Void
     ) {
         Task {
@@ -428,16 +428,16 @@ class BaseTerminalController: NSWindowController,
         guard let window else { return }
 
         let alert = NSAlert()
-        alert.messageText = "Change Tab Title"
-        alert.informativeText = "Leave blank to restore the default."
+        alert.messageText = Ghostty.i18n("macos-title-dialog.tab")
+        alert.informativeText = Ghostty.i18n("macos-title-dialog.body")
         alert.alertStyle = .informational
 
         let textField = NSTextField(frame: NSRect(x: 0, y: 0, width: 250, height: 24))
         textField.stringValue = titleOverride ?? window.title
         alert.accessoryView = textField
 
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.ok"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.cancel"))
 
         alert.window.initialFirstResponder = textField
 
@@ -485,8 +485,8 @@ class BaseTerminalController: NSWindowController,
         // so SwiftUI does not update any of the bindings to note that window is no longer
         // being shown, and provides no callback to detect this.
         confirmClose(
-            messageText: "Close Terminal?",
-            informativeText: "The terminal still has a running process. If you close the terminal the process will be killed."
+            messageText: Ghostty.i18n("macos-close-confirm-dialog.terminal"),
+            informativeText: Ghostty.i18n("macos-close-confirm-dialog.terminal-body")
         ) { [weak self] in
             if let self {
                 self.removeSurfaceNode(node)
@@ -533,7 +533,7 @@ class BaseTerminalController: NSWindowController,
             // This is a weird workaround, since `resignFirstResponder` wasn't called on `focusedSurface` after drag,
             // but the first responder became the window itself.
             moveFocusTo: nextFocus ?? focusedSurface,
-            undoAction: "Close Terminal"
+            undoAction: Ghostty.i18n("macos-undo-action.close-terminal")
         )
     }
 
@@ -829,7 +829,7 @@ class BaseTerminalController: NSWindowController,
 
         // Treat our undo below as a full group.
         undoManager?.beginUndoGrouping()
-        undoManager?.setActionName("Move Split")
+        undoManager?.setActionName(Ghostty.i18n("macos-undo-action.move-split"))
         defer {
             undoManager?.endUndoGrouping()
         }
@@ -993,7 +993,7 @@ class BaseTerminalController: NSWindowController,
                 newTree,
                 moveFocusTo: source,
                 moveFocusFrom: focusedSurface,
-                undoAction: "Move Split")
+                undoAction: Ghostty.i18n("macos-undo-action.move-split"))
             return
         }
 
@@ -1028,7 +1028,7 @@ class BaseTerminalController: NSWindowController,
 
         // Treat our undo below as a full group.
         undoManager?.beginUndoGrouping()
-        undoManager?.setActionName("Move Split")
+        undoManager?.setActionName(Ghostty.i18n("macos-undo-action.move-split"))
         defer {
             undoManager?.endUndoGrouping()
         }
@@ -1219,8 +1219,8 @@ class BaseTerminalController: NSWindowController,
         }
         // We require confirmation, so show an alert as long as we aren't already.
         confirmClose(
-            messageText: "Close Terminal?",
-            informativeText: "The terminal still has a running process. If you close the terminal the process will be killed."
+            messageText: Ghostty.i18n("macos-close-confirm-dialog.terminal"),
+            informativeText: Ghostty.i18n("macos-close-confirm-dialog.terminal-body")
         ) { [weak self] in
             self?.window?.close()
         }

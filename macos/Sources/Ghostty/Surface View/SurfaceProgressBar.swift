@@ -26,22 +26,22 @@ struct SurfaceProgressBar: View {
 
     private var accessibilityLabel: String {
         switch report.state {
-        case .error: return "Terminal progress - Error"
-        case .pause: return "Terminal progress - Paused"
-        case .indeterminate: return "Terminal progress - In progress"
-        default: return "Terminal progress"
+        case .error: return Ghostty.i18n("macos-progress-bar.label-error")
+        case .pause: return Ghostty.i18n("macos-progress-bar.label-paused")
+        case .indeterminate: return Ghostty.i18n("macos-progress-bar.label-indeterminate")
+        default: return Ghostty.i18n("macos-progress-bar.label")
         }
     }
 
     private var accessibilityValue: String {
         if let progress {
-            return "\(progress) percent complete"
+            return Ghostty.i18n("macos-progress-bar.percent", ["percent": .number(Double(progress))])
         } else {
             switch report.state {
-            case .error: return "Operation failed"
-            case .pause: return "Operation paused at completion"
-            case .indeterminate: return "Operation in progress"
-            default: return "Indeterminate progress"
+            case .error: return Ghostty.i18n("macos-progress-bar.failed")
+            case .pause: return Ghostty.i18n("macos-progress-bar.paused")
+            case .indeterminate: return Ghostty.i18n("macos-progress-bar.in-progress")
+            default: return Ghostty.i18n("macos-progress-bar.indeterminate")
             }
         }
     }

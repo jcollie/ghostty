@@ -85,6 +85,7 @@ command-palette =
     .placeholder = Execute a command…
     .focus = Focus: { $title }
     .untitled = Untitled
+    .no-matches = No matches
 
 ## Notifications when a command finishes. $duration is how long it ran, as
 ## Ghostty writes durations ("1m 3s"), and $code is its exit status.
@@ -805,6 +806,479 @@ window-main-menu =
 window-tab-menu =
     .change-tab-title = Change Tab Title…
     .change-tab-color = Change Tab Color…
+
+## The macOS app
+##
+## Everything from here to the command palette's commands is shown only by
+## the macOS app. Where it shows the same element as the GTK app, with the
+## same English -- the clipboard dialog's title, the command palette, the
+## notification when a command finishes -- it uses the messages above.
+
+## The menu bar (macOS). Each menu is one message: its value is the menu's
+## title, and each attribute is one of its items.
+
+macos-menu-app = { -app-name }
+    .about = About { -app-name }
+    .check-for-updates = Check for Updates...
+    .preferences = Preferences…
+    .reload-config = Reload Configuration
+    .secure-input = Secure Keyboard Entry
+    .set-default-terminal = Make { -app-name } the Default Terminal
+    .services = Services
+    .hide = Hide { -app-name }
+    .hide-others = Hide Others
+    .show-all = Show All
+    .quit = Quit { -app-name }
+
+macos-menu-file = File
+    .new-window = New Window
+    .new-tab = New Tab
+    .split-right = Split Right
+    .split-left = Split Left
+    .split-down = Split Down
+    .split-up = Split Up
+    .close = Close
+    .close-tab = Close Tab
+    .close-window = Close Window
+    .close-all-windows = Close All Windows
+
+# $action is what undoing or redoing would do: one of macos-undo-action's
+# attributes, so "Undo Close Tab".
+macos-menu-edit = Edit
+    .undo = Undo
+    .undo-action = Undo { $action }
+    .redo = Redo
+    .redo-action = Redo { $action }
+    .copy = Copy
+    .paste = Paste
+    .paste-selection = Paste Selection
+    .select-all = Select All
+    .find = Find
+
+# The Find submenu of the Edit menu.
+macos-menu-find =
+    .find = Find...
+    .find-next = Find Next
+    .find-previous = Find Previous
+    .hide-find-bar = Hide Find Bar
+    .use-selection = Use Selection for Find
+    .jump-to-selection = Jump to Selection
+
+macos-menu-view = View
+    .reset-font-size = Reset Font Size
+    .increase-font-size = Increase Font Size
+    .decrease-font-size = Decrease Font Size
+    .command-palette = Command Palette
+    .change-tab-title = Change Tab Title...
+    .change-terminal-title = Change Terminal Title...
+    .read-only = Terminal Read-only
+    .quick-terminal = Quick Terminal
+    .inspector = Terminal Inspector
+
+macos-menu-window = Window
+    .minimize = Minimize
+    .zoom = Zoom
+    .toggle-full-screen = Toggle Full Screen
+    .toggle-visibility = Show/Hide All Terminals
+    .zoom-split = Zoom Split
+    .previous-split = Select Previous Split
+    .next-split = Select Next Split
+    .select-split = Select Split
+    .resize-split = Resize Split
+    .default-size = Return To Default Size
+    .float-on-top = Float on Top
+    .use-as-default = Use as Default
+    .bring-all-to-front = Bring All to Front
+
+# The Select Split submenu of the Window menu.
+macos-menu-select-split =
+    .above = Select Split Above
+    .below = Select Split Below
+    .left = Select Split Left
+    .right = Select Split Right
+
+# The Resize Split submenu of the Window menu.
+macos-menu-resize-split =
+    .equalize = Equalize Splits
+    .divider-up = Move Divider Up
+    .divider-down = Move Divider Down
+    .divider-left = Move Divider Left
+    .divider-right = Move Divider Right
+
+macos-menu-help = Help
+    .help = { -app-name } Help
+
+# What Undo and Redo in the Edit menu name (macos-menu-edit.undo-action).
+macos-undo-action =
+    .new-window = New Window
+    .new-tab = New Tab
+    .new-split = New Split
+    .close-terminal = Close Terminal
+    .close-tab = Close Tab
+    .close-other-tabs = Close Other Tabs
+    .close-tabs-right = Close Tabs to the Right
+    .close-window = Close Window
+    .close-all-windows = Close All Windows
+    .move-split = Move Split
+
+## The other menus (macOS)
+
+# The menu shown by right-clicking Ghostty's icon in the Dock.
+macos-dock-menu =
+    .new-window = New Window
+    .new-tab = New Tab
+
+# The menu shown by right-clicking a terminal.
+macos-context-menu =
+    .copy = Copy
+    .paste = Paste
+    .split-right = Split Right
+    .split-left = Split Left
+    .split-down = Split Down
+    .split-up = Split Up
+    .close-split = Close Split
+    .reset = Reset Terminal
+    .inspector = Toggle Terminal Inspector
+    .read-only = Terminal Read-only
+    .change-tab-title = Change Tab Title...
+    .change-terminal-title = Change Terminal Title...
+
+# What Ghostty adds to the menu shown by right-clicking a tab: two items, and
+# a palette of colors headed .color, each color's name shown as a tooltip.
+macos-tab-menu =
+    .close-tabs-right = Close Tabs to the Right
+    .rename = Rename Tab...
+    .color = Tab Color
+    .none = None
+    .blue = Blue
+    .purple = Purple
+    .pink = Pink
+    .red = Red
+    .orange = Orange
+    .yellow = Yellow
+    .green = Green
+    .teal = Teal
+    .graphite = Graphite
+
+## Asking before closing something with a running process in it (macOS).
+## Each heading is followed by its body.
+
+macos-close-confirm-dialog =
+    .terminal = Close Terminal?
+    .terminal-body = The terminal still has a running process. If you close the terminal the process will be killed.
+    .tab = Close Tab?
+    .tab-body = The terminal still has a running process. If you close the tab the process will be killed.
+    .other-tabs = Close Other Tabs?
+    .other-tabs-body = At least one other tab still has a running process. If you close the tab the process will be killed.
+    .tabs-right = Close Tabs on the Right?
+    .tabs-right-body = At least one tab to the right still has a running process. If you close the tab the process will be killed.
+    .window = Close Window?
+    .window-body = All terminal sessions in this window will be terminated.
+    .all-windows = Close All Windows?
+    .all-windows-body = All terminal sessions will be terminated.
+    .quit = Quit { -app-name }?
+    .quit-body = The terminal still has a running process. If you quit, the process will be killed.
+    .close = Close
+    .close-all-windows = Close All Windows
+    .terminate = Terminate
+    .cancel = Cancel
+
+# Asked instead when several windows have running processes. $count is how
+# many, and is always more than one.
+macos-review-windows-dialog =
+    .quitting = You have { $count } windows with running processes. Do you want to review these windows before quitting?
+    .closing = You have { $count } windows with running processes. Do you want to review these windows before closing?
+    .body = If you don't review your windows, any running processes will be terminated
+    .review = Review Windows...
+    .terminate = Terminate Processes
+    .close = Close
+    .cancel = Cancel
+
+## Other dialogs (macOS)
+
+macos-title-dialog =
+    .tab = Change Tab Title
+    .terminal = Change Terminal Title
+    .body = Leave blank to restore the default.
+    .ok = OK
+    .cancel = Cancel
+
+# Opening a file with Ghostty, by dropping it on the Dock icon or from
+# the Finder, runs it. $path is the file.
+macos-execute-file-dialog = Allow { -app-name } to execute "{ $path }"?
+    .allow = Allow
+    .cancel = Cancel
+    .refused = Cannot Execute File
+    .refused-body = This file's path contains hidden control characters, which could make { -app-name } run a different command than the one shown.
+    .ok = OK
+
+# $error is the system's own description of what went wrong.
+macos-default-terminal-error = Failed to Set Default Terminal
+    .body = { -app-name } could not be set as the default terminal application.
+    .error = Error: { $error }
+
+macos-new-tab-error = Cannot Create New Tab
+    .fullscreen = New tabs are unsupported while in non-native fullscreen. Exit fullscreen and try again.
+    .quick-terminal = Tabs aren't supported in the Quick Terminal.
+    .ok = OK
+
+macos-tabs-disabled-error = Tabs are disabled
+    .body = Enable window decorations to use tabs
+    .ok = OK
+
+# Shortcuts asking to control Ghostty. The .remember attributes label a
+# checkbox; $count is how many of the unit named.
+macos-permission-dialog =
+    .shortcuts = Allow Shortcuts to interact with { -app-name }?
+    .allow = Allow
+    .deny = Don't Allow
+    .remember-seconds =
+        { $count ->
+            [one] Remember my decision for { $count } second
+           *[other] Remember my decision for { $count } seconds
+        }
+    .remember-minutes =
+        { $count ->
+            [one] Remember my decision for { $count } minute
+           *[other] Remember my decision for { $count } minutes
+        }
+    .remember-hours =
+        { $count ->
+            [one] Remember my decision for { $count } hour
+           *[other] Remember my decision for { $count } hours
+        }
+    .remember-one-day = Remember my decision for one day
+    .remember-days =
+        { $count ->
+            [one] Remember my decision for { $count } day
+           *[other] Remember my decision for { $count } days
+        }
+
+# Opening a link found in the terminal's output. $app is the application
+# that will open it.
+macos-open-link-dialog = Open Link from Terminal Output?
+    .body = This link will open in “{ $app }”. Only continue if you recognize and trust the destination.
+    .body-default-app = This link will open in the default application. Only continue if you recognize and trust the destination.
+    .cancel = Cancel
+    .open = Open Link
+
+# A link from the terminal's output that is refused. The body is one of the
+# reasons.
+macos-blocked-link-dialog = { -app-name } Blocked This Link
+    .malformed = The target is not an absolute URL with a scheme.
+    .unsafe-characters = The target contains invisible or line-breaking characters.
+    .invalid-web-url = The web target does not contain a valid host.
+    .inaccessible-file = The local target does not exist or is not a regular file or directory.
+    .unsafe-file = Opening this local target could execute code.
+    .ok = OK
+    .copy = Copy Link
+
+# The parts of the clipboard dialog whose wording differs from the GTK
+# app's. $mime is a data type, such as image/png, and $bytes its size: a
+# line shown for each kind of data that is not text.
+macos-clipboard-confirm-dialog =
+    .paste-body = Pasting this text to the terminal may be dangerous as it looks like some commands may be executed.
+    .read-body =
+        An application is attempting to read from the clipboard.
+        The current clipboard contents are shown below.
+    .write-body =
+        An application is attempting to write to the clipboard.
+        The content to write is shown below.
+    .cancel = Cancel
+    .deny = Deny
+    .paste = Paste
+    .allow = Allow
+    .remember = Remember this choice for the session
+    .other-data =
+        { $bytes ->
+            [one] { $mime } ({ $bytes } byte)
+           *[other] { $mime } ({ $bytes } bytes)
+        }
+
+# $count is how many errors there are. The rest of the dialog uses
+# config-errors-dialog.
+macos-config-errors-dialog =
+    { $count ->
+        [one] { $count } error was found while loading the configuration. Please review the errors below and reload your configuration or ignore the erroneous lines.
+       *[other] { $count } errors were found while loading the configuration. Please review the errors below and reload your configuration or ignore the erroneous lines.
+    }
+
+macos-settings = Coming Soon. 🚧
+    .body = You can't configure settings in the GUI yet. To modify settings, edit the file at $HOME/.config/ghostty/config.ghostty and restart { -app-name }.
+
+# The about window. "GitHub" is a name and is not translated.
+macos-about =
+    .tagline =
+        Fast, native, feature-rich terminal
+        emulator pushing modern features.
+    .version = Version
+    .tip-release = Tip Release
+    .build = Build
+    .commit = Commit
+    .docs = Docs
+    .copy-icon-config = Copy Icon Config
+    .icon = { -app-name } Application Icon
+    .icon-hint = Click to cycle through icon variants
+
+macos-services-error = Could not load any text from the clipboard.
+
+## Updates (macOS)
+
+# The update indicator in the title bar, and its entries in the command
+# palette. $version is the new version, and $percent a whole number from
+# 0 to 100.
+macos-update-status =
+    .permission = Enable Automatic Updates?
+    .checking = Checking for Updates…
+    .available = Update Available
+    .available-version = Update Available: { $version }
+    .downloading = Downloading…
+    .downloading-percent = Downloading: { $percent }%
+    .preparing-percent = Preparing: { $percent }%
+    .restart = Restart to Complete Update
+    .installing = Installing…
+    .not-found = No Updates Available
+    .permission-description = Configure automatic update preferences
+    .checking-description = Please wait while we check for available updates
+    .available-description = Download and install the latest version
+    .downloading-description = Downloading the update package
+    .preparing-description = Extracting and preparing the update
+    .ready-description = The update is ready. Version: { $version }
+    .installing-description = Installing update and preparing to restart
+    .not-found-description = You are running the latest version
+    .error-description = An error occurred during the update process
+    .install = Update { -app-name } and Restart
+    .cancel = Cancel or Skip Update
+    .cancel-description = Dismiss the current update process
+    .commit-notes = View GitHub Commit
+    .tip-notes = Changes Since This Tip Release
+    .release-notes = View Release Notes
+
+# The popover shown by clicking the update indicator.
+macos-update-popover =
+    .permission = Enable automatic updates?
+    .permission-body = { -app-name } can automatically check for updates in the background.
+    .not-now = Not Now
+    .allow = Allow
+    .checking = Checking for updates…
+    .cancel = Cancel
+    .available = Update Available
+    .version = Version:
+    .size = Size:
+    .released = Released:
+    .skip = Skip
+    .later = Later
+    .install = Install and Relaunch
+    .downloading = Downloading Update
+    .preparing = Preparing Update
+    .not-found = No Updates Found
+    .not-found-body = You're already running the latest version.
+    .ok = OK
+    .failed = Update Failed
+    .retry = Retry
+
+# Checking for updates again while one waits for a restart to be installed.
+macos-update-restart-dialog = Restart Required
+    .body = The update is ready. Please restart the application to complete the installation.
+    .version = Version:
+    .released = Released:
+    .restart-now = Restart Now
+    .restart-later = Restart Later
+
+## A terminal and its window (macOS)
+
+# What a terminal shows in place of its contents when it could not start.
+macos-surface-error = Oh, no. 😭
+    .renderer = The renderer has failed. This is usually due to exhausting available GPU memory. Please free up available resources.
+    .init = The terminal failed to initialize. Please check the logs for more information. This is usually a bug.
+
+# Shown in a terminal whose command has exited, as Markdown: the duration
+# is in bold code. $duration is how long it ran.
+macos-child-exited =
+    .exited = Process exited. Press any key to close the terminal.
+    .exited-after = Process exited after **`{ $duration }`**. Press any key to close the terminal.
+
+# Shown in a window while Ghostty is starting.
+macos-loading = Loading
+
+macos-search-overlay =
+    .placeholder = Search
+
+# A badge on a read-only terminal, and the popover that explains it.
+macos-read-only =
+    .badge = Read-only
+    .label = Read-only terminal
+    .heading = Read-Only Mode
+    .body = This terminal is in read-only mode. You can still view, select, and scroll through the content, but no input events will be sent to the running application.
+    .disable = Disable
+
+# A badge shown while a key table or key sequence is active, and the popover
+# that explains it.
+macos-key-state =
+    .key-table = Key Table
+    .key-table-body = A key table is a named set of keybindings, activated by some other key. Keys are interpreted using this table until it is deactivated.
+    .key-sequence = Key Sequence
+    .key-sequence-body = A key sequence is a series of key presses that trigger an action. A pending key sequence is currently active.
+
+# The popover shown by clicking the Secure Input indicator. It names the
+# menu item that turns Secure Input on, as Markdown code.
+macos-secure-input =
+    Secure Input is active. Secure Input is a macOS security feature that
+    prevents applications from reading keyboard events. This is enabled
+    automatically whenever { -app-name } detects a password prompt in the terminal,
+    or at all times if `{ macos-menu-app } > { macos-menu-app.secure-input }` is active.
+
+macos-debug-warning = You're running a debug build of { -app-name }! Performance will be degraded.
+    .details =
+        Debug builds of { -app-name } are very slow and you may experience
+        performance problems. Debug builds are only recommended during
+        development.
+    .label = Debug build warning
+    .value = Debug builds of { -app-name } are very slow and you may experience performance problems. Debug builds are only recommended during development.
+
+# The button on a notification from a terminal that brings that terminal
+# forward.
+macos-notification =
+    .show = Show
+
+# What a window shows when something has gone badly wrong.
+macos-error-view = Oh, no. 😭
+    .body =
+        Something went fatally wrong.
+        Check the logs and restart { -app-name }.
+
+macos-window =
+    .reset-zoom = Reset Zoom
+    .reset-split-zoom = Reset Split Zoom
+
+# Read aloud by VoiceOver: a terminal, the splits between terminals, and the
+# dividers between splits.
+macos-accessibility =
+    .terminal = Terminal content area
+    .pane = Terminal pane
+    .horizontal-split = Horizontal split view
+    .vertical-split = Vertical split view
+    .left-pane = Left pane
+    .right-pane = Right pane
+    .top-pane = Top pane
+    .bottom-pane = Bottom pane
+    .horizontal-divider = Horizontal split divider
+    .vertical-divider = Vertical split divider
+    .horizontal-divider-hint = Drag to resize the left and right panes
+    .vertical-divider-hint = Drag to resize the top and bottom panes
+
+# Read aloud by VoiceOver for the progress bar a program can show in a
+# terminal. $percent is a whole number from 0 to 100.
+macos-progress-bar =
+    .label = Terminal progress
+    .label-error = Terminal progress - Error
+    .label-paused = Terminal progress - Paused
+    .label-indeterminate = Terminal progress - In progress
+    .percent = { $percent } percent complete
+    .failed = Operation failed
+    .paused = Operation paused at completion
+    .in-progress = Operation in progress
+    .indeterminate = Indeterminate progress
 
 ## The command palette's commands. Each is one message: its value is the
 ## title shown in the palette, and .description the line beneath it.

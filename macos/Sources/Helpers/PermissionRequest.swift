@@ -29,7 +29,7 @@ class PermissionRequest {
         _ key: String,
         message: String,
         informative: String = "",
-        allowText: String = "Allow",
+        allowText: String = Ghostty.i18n("macos-permission-dialog.allow"),
         allowDuration: AllowDuration = .once,
         rememberDuration: Duration? = .seconds(86400),
         window: NSWindow? = nil,
@@ -48,7 +48,7 @@ class PermissionRequest {
 
         // Add buttons (they appear in reverse order)
         alert.addButton(withTitle: allowText)
-        alert.addButton(withTitle: "Don't Allow")
+        alert.addButton(withTitle: Ghostty.i18n("macos-permission-dialog.deny"))
 
         // Create checkbox for remembering if duration is provided
         var checkbox: NSButton?
@@ -162,22 +162,29 @@ class PermissionRequest {
     private static func formatRememberText(for duration: Duration) -> String {
         let seconds = duration.timeInterval
 
-        // Warning: this probably isn't localization friendly at all so we're
-        // going to have to redo this for that.
         switch seconds {
         case 0..<60:
-            return "Remember my decision for \(Int(seconds)) seconds"
+            return Ghostty.i18n(
+                "macos-permission-dialog.remember-seconds",
+                ["count": .number(Double(Int(seconds)))]
+            )
         case 60..<3600:
-            let minutes = Int(seconds / 60)
-            return "Remember my decision for \(minutes) minute\(minutes == 1 ? "" : "s")"
+            return Ghostty.i18n(
+                "macos-permission-dialog.remember-minutes",
+                ["count": .number(Double(Int(seconds / 60)))]
+            )
         case 3600..<86400:
-            let hours = Int(seconds / 3600)
-            return "Remember my decision for \(hours) hour\(hours == 1 ? "" : "s")"
+            return Ghostty.i18n(
+                "macos-permission-dialog.remember-hours",
+                ["count": .number(Double(Int(seconds / 3600)))]
+            )
         case 86400:
-            return "Remember my decision for one day"
+            return Ghostty.i18n("macos-permission-dialog.remember-one-day")
         default:
-            let days = Int(seconds / 86400)
-            return "Remember my decision for \(days) day\(days == 1 ? "" : "s")"
+            return Ghostty.i18n(
+                "macos-permission-dialog.remember-days",
+                ["count": .number(Double(Int(seconds / 86400)))]
+            )
         }
     }
 

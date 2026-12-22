@@ -126,7 +126,7 @@ private struct TerminalSplitLeaf: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Terminal pane")
+            .accessibilityLabel(Ghostty.i18n("macos-accessibility.pane"))
         }
     }
 

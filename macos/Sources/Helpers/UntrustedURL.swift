@@ -14,15 +14,15 @@ struct UntrustedURL: Equatable {
         var message: String {
             switch self {
             case .malformedURL:
-                "The target is not an absolute URL with a scheme."
+                Ghostty.i18n("macos-blocked-link-dialog.malformed")
             case .unsafeCharacters:
-                "The target contains invisible or line-breaking characters."
+                Ghostty.i18n("macos-blocked-link-dialog.unsafe-characters")
             case .invalidWebURL:
-                "The web target does not contain a valid host."
+                Ghostty.i18n("macos-blocked-link-dialog.invalid-web-url")
             case .inaccessibleFile:
-                "The local target does not exist or is not a regular file or directory."
+                Ghostty.i18n("macos-blocked-link-dialog.inaccessible-file")
             case .unsafeFile:
-                "Opening this local target could execute code."
+                Ghostty.i18n("macos-blocked-link-dialog.unsafe-file")
             }
         }
     }

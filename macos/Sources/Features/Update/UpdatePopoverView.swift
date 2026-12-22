@@ -56,17 +56,17 @@ private struct PermissionRequestView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Enable automatic updates?")
+                Text(Ghostty.i18n("macos-update-popover.permission"))
                     .font(.system(size: 13, weight: .semibold))
 
-                Text("Ghostty can automatically check for updates in the background.")
+                Text(Ghostty.i18n("macos-update-popover.permission-body"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack(spacing: 8) {
-                Button("Not Now") {
+                Button(Ghostty.i18n("macos-update-popover.not-now")) {
                     request.reply(SUUpdatePermissionResponse(
                         automaticUpdateChecks: false,
                         sendSystemProfile: false))
@@ -76,7 +76,7 @@ private struct PermissionRequestView: View {
 
                 Spacer()
 
-                Button("Allow") {
+                Button(Ghostty.i18n("macos-update-popover.allow")) {
                     request.reply(SUUpdatePermissionResponse(
                         automaticUpdateChecks: true,
                         sendSystemProfile: false))
@@ -99,13 +99,13 @@ private struct CheckingView: View {
             HStack(spacing: 10) {
                 ProgressView()
                     .controlSize(.small)
-                Text("Checking for updates…")
+                Text(Ghostty.i18n("macos-update-popover.checking"))
                     .font(.system(size: 13))
             }
 
             HStack {
                 Spacer()
-                Button("Cancel") {
+                Button(Ghostty.i18n("macos-update-popover.cancel")) {
                     checking.cancel()
                     dismiss()
                 }
@@ -127,12 +127,12 @@ private struct UpdateAvailableView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Update Available")
+                    Text(Ghostty.i18n("macos-update-popover.available"))
                         .font(.system(size: 13, weight: .semibold))
 
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
-                            Text("Version:")
+                            Text(Ghostty.i18n("macos-update-popover.version"))
                                 .foregroundColor(.secondary)
                                 .frame(width: labelWidth, alignment: .trailing)
                             Text(update.appcastItem.displayVersionString)
@@ -141,7 +141,7 @@ private struct UpdateAvailableView: View {
 
                         if update.appcastItem.contentLength > 0 {
                             HStack(spacing: 6) {
-                                Text("Size:")
+                                Text(Ghostty.i18n("macos-update-popover.size"))
                                     .foregroundColor(.secondary)
                                     .frame(width: labelWidth, alignment: .trailing)
                                 Text(ByteCountFormatter.string(fromByteCount: Int64(update.appcastItem.contentLength), countStyle: .file))
@@ -151,7 +151,7 @@ private struct UpdateAvailableView: View {
 
                         if let date = update.appcastItem.date {
                             HStack(spacing: 6) {
-                                Text("Released:")
+                                Text(Ghostty.i18n("macos-update-popover.released"))
                                     .foregroundColor(.secondary)
                                     .frame(width: labelWidth, alignment: .trailing)
                                 Text(date.formatted(date: .abbreviated, time: .omitted))
@@ -163,13 +163,13 @@ private struct UpdateAvailableView: View {
                 }
 
                 HStack(spacing: 8) {
-                    Button("Skip") {
+                    Button(Ghostty.i18n("macos-update-popover.skip")) {
                         update.reply(.skip)
                         dismiss()
                     }
                     .controlSize(.small)
 
-                    Button("Later") {
+                    Button(Ghostty.i18n("macos-update-popover.later")) {
                         update.reply(.dismiss)
                         dismiss()
                     }
@@ -178,7 +178,7 @@ private struct UpdateAvailableView: View {
 
                     Spacer()
 
-                    Button("Install and Relaunch") {
+                    Button(Ghostty.i18n("macos-update-popover.install")) {
                         update.reply(.install)
                         dismiss()
                     }
@@ -221,7 +221,7 @@ private struct DownloadingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Downloading Update")
+                Text(Ghostty.i18n("macos-update-popover.downloading"))
                     .font(.system(size: 13, weight: .semibold))
 
                 if let expectedLength = download.expectedLength, expectedLength > 0 {
@@ -240,7 +240,7 @@ private struct DownloadingView: View {
 
             HStack {
                 Spacer()
-                Button("Cancel") {
+                Button(Ghostty.i18n("macos-update-popover.cancel")) {
                     download.cancel()
                     dismiss()
                 }
@@ -257,7 +257,7 @@ private struct ExtractingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Preparing Update")
+            Text(Ghostty.i18n("macos-update-popover.preparing"))
                 .font(.system(size: 13, weight: .semibold))
 
             VStack(alignment: .leading, spacing: 6) {
@@ -278,10 +278,10 @@ private struct NotFoundView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("No Updates Found")
+                Text(Ghostty.i18n("macos-update-popover.not-found"))
                     .font(.system(size: 13, weight: .semibold))
 
-                Text("You're already running the latest version.")
+                Text(Ghostty.i18n("macos-update-popover.not-found-body"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -289,7 +289,7 @@ private struct NotFoundView: View {
 
             HStack {
                 Spacer()
-                Button("OK") {
+                Button(Ghostty.i18n("macos-update-popover.ok")) {
                     notFound.acknowledgement()
                     dismiss()
                 }
@@ -312,7 +312,7 @@ private struct UpdateErrorView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(.orange)
                         .font(.system(size: 13))
-                    Text("Update Failed")
+                    Text(Ghostty.i18n("macos-update-popover.failed"))
                         .font(.system(size: 13, weight: .semibold))
                 }
 
@@ -323,7 +323,7 @@ private struct UpdateErrorView: View {
             }
 
             HStack(spacing: 8) {
-                Button("OK") {
+                Button(Ghostty.i18n("macos-update-popover.ok")) {
                     error.dismiss()
                     dismiss()
                 }
@@ -332,7 +332,7 @@ private struct UpdateErrorView: View {
 
                 Spacer()
 
-                Button("Retry") {
+                Button(Ghostty.i18n("macos-update-popover.retry")) {
                     error.retry()
                     dismiss()
                 }

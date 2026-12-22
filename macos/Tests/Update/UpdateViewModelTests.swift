@@ -29,7 +29,7 @@ struct UpdateViewModelTests {
     @Test func testDownloadingTextWithKnownLength() {
         let viewModel = UpdateViewModel()
         viewModel.state = .downloading(.init(cancel: {}, expectedLength: 1000, progress: 500))
-        #expect(viewModel.text == "Downloading: 50%")
+        #expect(viewModel.text.withoutIsolates == "Downloading: 50%")
     }
 
     @Test func testDownloadingTextWithUnknownLength() {
@@ -47,7 +47,7 @@ struct UpdateViewModelTests {
     @Test func testExtractingText() {
         let viewModel = UpdateViewModel()
         viewModel.state = .extracting(.init(progress: 0.75))
-        #expect(viewModel.text == "Preparing: 75%")
+        #expect(viewModel.text.withoutIsolates == "Preparing: 75%")
     }
 
     @Test func testInstallingText() {
@@ -76,13 +76,13 @@ struct UpdateViewModelTests {
     @Test func testMaxWidthTextForDownloading() {
         let viewModel = UpdateViewModel()
         viewModel.state = .downloading(.init(cancel: {}, expectedLength: 1000, progress: 50))
-        #expect(viewModel.maxWidthText == "Downloading: 100%")
+        #expect(viewModel.maxWidthText.withoutIsolates == "Downloading: 100%")
     }
 
     @Test func testMaxWidthTextForExtracting() {
         let viewModel = UpdateViewModel()
         viewModel.state = .extracting(.init(progress: 0.5))
-        #expect(viewModel.maxWidthText == "Preparing: 100%")
+        #expect(viewModel.maxWidthText.withoutIsolates == "Preparing: 100%")
     }
 
     @Test func testMaxWidthTextForNonProgressState() {

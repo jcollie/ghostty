@@ -8,7 +8,7 @@ how translations are written.
 
 The core would ideally remain agnostic to localization, as not all consumers of
 libghostty are interested in it. App runtimes are responsible for any
-localization they add; today that is the GTK app.
+localization they add; today that is the GTK app and the macOS app.
 
 ## Adding a string
 
@@ -58,6 +58,38 @@ which every widget class uses in place of
 language in place of the English when the class is initialized. The English
 must match the source catalog's.
 
+### From Swift
+
+```swift
+// A message with no arguments.
+alert.messageText = Ghostty.i18n("macos-new-tab-error")
+
+// A message with arguments: a string, or a number for a message to select
+// a plural on.
+alert.informativeText = Ghostty.i18n(
+    "macos-review-windows-dialog.quitting",
+    ["count": .number(Double(count))]
+)
+```
+
+`Ghostty.i18n` is a wrapper around `ghostty_translate` and
+`ghostty_translate_args` in `ghostty.h`. The identifier must be a string
+literal, so that the build can check it: Swift has no enum of identifiers to
+make a misspelling a compile error.
+
+Use `Text(Ghostty.i18n(...))` in SwiftUI. A string literal given to `Text`,
+`Button` and the like is a `LocalizedStringKey`, which SwiftUI looks up in a
+strings table Ghostty does not have, and parses as Markdown. A message that is
+meant to be Markdown says so in its comment and is converted with
+`AttributedString(markdown:)` where it is shown.
+
+### From a XIB
+
+Give the menu item an `identifier` that is the message's identifier, and leave
+its English `title` in place. `Ghostty.translate(menu:)`, called on the main
+menu at launch, replaces the title of every item whose identifier is a
+message. The English must match the source catalog's.
+
 ## How it is built
 
 Every `.ftl` file in this directory is embedded in Ghostty; there is nothing to
@@ -74,6 +106,12 @@ against the embedded translations to make the locale chain.
 `fluent check` over the source catalog and `fluent compare` over each
 translation against it, with `--strict`. A test in `src/apprt/gtk/ui_i18n.zig`
 checks that every Blueprint string's English matches the source catalog's.
+`src/build/macos_i18n_check.zig` does the same for the macOS app: every
+`Ghostty.i18n` call in `macos/Sources` names a message that exists, with
+exactly the arguments that message uses; every `MainMenu.xib` item with a
+message identifier has that message's English as its title; and
+`CFBundleLocalizations` in `Ghostty-Info.plist` lists every translation, so
+that AppKit's own menu items and panels follow the same language.
 `zig build i18n-status` tabulates how complete each translation is.
 
 ## The Nautilus extension

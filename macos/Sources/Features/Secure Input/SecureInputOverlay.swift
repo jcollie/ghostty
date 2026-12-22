@@ -55,12 +55,8 @@ struct SecureInputOverlay: View {
                     }
                     .backport.pointerStyle(.link)
                     .popover(isPresented: $isPopover, arrowEdge: .bottom) {
-                        Text("""
-                        Secure Input is active. Secure Input is a macOS security feature that
-                        prevents applications from reading keyboard events. This is enabled
-                        automatically whenever Ghostty detects a password prompt in the terminal,
-                        or at all times if `Ghostty > Secure Keyboard Entry` is active.
-                        """)
+                        // The message is Markdown: it names a menu item as code.
+                        Text(Self.markdown(Ghostty.i18n("macos-secure-input")))
                         .padding(.all)
                     }
                     .padding(.top, 10)
@@ -78,5 +74,14 @@ struct SecureInputOverlay: View {
                 gradientOpacity = 1
             }
         }
+    }
+
+    /// `text` rendered as inline Markdown, keeping its line breaks as a
+    /// `Text` literal would.
+    private static func markdown(_ text: String) -> AttributedString {
+        (try? AttributedString(
+            markdown: text,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(text)
     }
 }

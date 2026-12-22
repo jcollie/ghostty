@@ -574,8 +574,8 @@ extension Ghostty {
         func promptTitle() {
             // Create an alert dialog
             let alert = NSAlert()
-            alert.messageText = "Change Terminal Title"
-            alert.informativeText = "Leave blank to restore the default."
+            alert.messageText = Ghostty.i18n("macos-title-dialog.terminal")
+            alert.informativeText = Ghostty.i18n("macos-title-dialog.body")
             alert.alertStyle = .informational
 
             // Add a text field to the alert
@@ -584,8 +584,8 @@ extension Ghostty {
             alert.accessoryView = textField
 
             // Add buttons
-            alert.addButton(withTitle: "OK")
-            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.ok"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.cancel"))
 
             // Make the text field the first responder so it gets focus
             alert.window.initialFirstResponder = textField
@@ -1622,35 +1622,35 @@ extension Ghostty {
 
             // If we have a selection, add copy
             if let text = self.accessibilitySelectedText(), text.count > 0 {
-                menu.addItem(withTitle: "Copy", action: #selector(copy(_:)), keyEquivalent: "")
+                menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.copy"), action: #selector(copy(_:)), keyEquivalent: "")
             }
-            menu.addItem(withTitle: "Paste", action: #selector(paste(_:)), keyEquivalent: "")
+            menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.paste"), action: #selector(paste(_:)), keyEquivalent: "")
 
             menu.addItem(.separator())
-            item = menu.addItem(withTitle: "Split Right", action: #selector(splitRight(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.split-right"), action: #selector(splitRight(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "rectangle.righthalf.inset.filled")
-            item = menu.addItem(withTitle: "Split Left", action: #selector(splitLeft(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.split-left"), action: #selector(splitLeft(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "rectangle.leadinghalf.inset.filled")
-            item = menu.addItem(withTitle: "Split Down", action: #selector(splitDown(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.split-down"), action: #selector(splitDown(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "rectangle.bottomhalf.inset.filled")
-            item = menu.addItem(withTitle: "Split Up", action: #selector(splitUp(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.split-up"), action: #selector(splitUp(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "rectangle.tophalf.inset.filled")
             menu.addItem(.separator())
-            item = menu.addItem(withTitle: "Close Split", action: #selector(closeSurface(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.close-split"), action: #selector(closeSurface(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "xmark.rectangle")
 
             menu.addItem(.separator())
-            item = menu.addItem(withTitle: "Reset Terminal", action: #selector(resetTerminal(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.reset"), action: #selector(resetTerminal(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "arrow.trianglehead.2.clockwise")
-            item = menu.addItem(withTitle: "Toggle Terminal Inspector", action: #selector(toggleTerminalInspector(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.inspector"), action: #selector(toggleTerminalInspector(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "scope")
-            item = menu.addItem(withTitle: "Terminal Read-only", action: #selector(toggleReadonly(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.read-only"), action: #selector(toggleReadonly(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "eye.fill")
             item.state = readonly ? .on : .off
             menu.addItem(.separator())
-            item = menu.addItem(withTitle: "Change Tab Title...", action: #selector(BaseTerminalController.changeTabTitle(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.change-tab-title"), action: #selector(BaseTerminalController.changeTabTitle(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "pencil.line")
-            item = menu.addItem(withTitle: "Change Terminal Title...", action: #selector(changeTitle(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: Ghostty.i18n("macos-context-menu.change-terminal-title"), action: #selector(changeTitle(_:)), keyEquivalent: "")
 
             return menu
         }
@@ -2363,7 +2363,7 @@ extension Ghostty.SurfaceView {
     }
 
     override func accessibilityHelp() -> String? {
-        return "Terminal content area"
+        return Ghostty.i18n("macos-accessibility.terminal")
     }
 
     override func accessibilityValue() -> Any? {

@@ -132,6 +132,19 @@ The inspector draws its own text, with a font of its own, and finds a system
 font for any character that font lacks; a translation into any script is
 shown, provided the system has a font for it.
 
+### The macOS app
+
+The messages whose identifiers start with `macos-` belong to the macOS app
+alone; everything else in the catalog is the GTK app's, the inspector's, or
+shared by both. The macOS menu bar's items are messages of their own,
+`macos-menu-*`, because they follow Apple's wording and grouping rather than
+GNOME's.
+
+Three parts of the macOS app are read by the system outside Ghostty, and are
+not in the catalog yet, so they stay in English for now: the actions Ghostty
+offers to Shortcuts, the prompts macOS shows when Ghostty asks for a
+permission, and the AppleScript dictionary.
+
 ### What you may leave out
 
 Anything. A message missing from a translation is shown in English, and the
@@ -166,6 +179,11 @@ translations are for a different language, use
 `zig build run -- --language=X` (where `X` is your locale name, written with an
 underscore, as in `pt_BR`). You can also set the `LANGUAGE` environment
 variable to it.
+
+On macOS, Ghostty follows the order of languages in System Settings, under
+General → Language & Region. To try one language without changing that, start
+the app with `open -a Ghostty --args -AppleLanguages '(X)'`, with `X` written
+with a hyphen, as in `pt-BR`.
 
 On some desktop environments, such as KDE Plasma, Ghostty uses server-side
 decorations by default. This hides many strings from the UI, which is

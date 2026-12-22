@@ -67,7 +67,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     var body: some View {
         switch ghostty.readiness {
         case .loading:
-            Text("Loading")
+            Text(Ghostty.i18n("macos-loading"))
         case .error:
             ErrorView()
         case .ready:
@@ -154,14 +154,10 @@ struct DebugBuildWarningView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundColor(.yellow)
 
-            Text("You're running a debug build of Ghostty! Performance will be degraded.")
+            Text(Ghostty.i18n("macos-debug-warning"))
                 .padding(.all, 8)
                 .popover(isPresented: $isPopover, arrowEdge: .bottom) {
-                    Text("""
-                    Debug builds of Ghostty are very slow and you may experience
-                    performance problems. Debug builds are only recommended during
-                    development.
-                    """)
+                    Text(Ghostty.i18n("macos-debug-warning.details"))
                     .padding(.all)
                 }
 
@@ -170,8 +166,8 @@ struct DebugBuildWarningView: View {
         .background(Color(.windowBackgroundColor))
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Debug build warning")
-        .accessibilityValue("Debug builds of Ghostty are very slow and you may experience performance problems. Debug builds are only recommended during development.")
+        .accessibilityLabel(Ghostty.i18n("macos-debug-warning.label"))
+        .accessibilityValue(Ghostty.i18n("macos-debug-warning.value"))
         .accessibilityAddTraits(.isStaticText)
         .onTapGesture {
             isPopover = true

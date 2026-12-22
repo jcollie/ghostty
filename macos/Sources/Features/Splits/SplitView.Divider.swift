@@ -101,18 +101,18 @@ extension SplitView {
         private var axLabel: String {
             switch direction {
             case .horizontal:
-                return "Horizontal split divider"
+                return Ghostty.i18n("macos-accessibility.horizontal-divider")
             case .vertical:
-                return "Vertical split divider"
+                return Ghostty.i18n("macos-accessibility.vertical-divider")
             }
         }
 
         private var axHint: String {
             switch direction {
             case .horizontal:
-                return "Drag to resize the left and right panes"
+                return Ghostty.i18n("macos-accessibility.horizontal-divider-hint")
             case .vertical:
-                return "Drag to resize the top and bottom panes"
+                return Ghostty.i18n("macos-accessibility.vertical-divider-hint")
             }
         }
     }

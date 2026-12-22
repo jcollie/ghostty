@@ -81,7 +81,7 @@ struct AboutView: View {
                     Text("Ghostty")
                         .bold()
                         .font(.title)
-                    Text("Fast, native, feature-rich terminal \nemulator pushing modern features.")
+                    Text(Ghostty.i18n("macos-about.tagline"))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .font(.caption)
@@ -93,27 +93,27 @@ struct AboutView: View {
                 VStack(spacing: 2) {
                     switch versionConfig {
                     case .stable(let version):
-                        PropertyRow(label: "Version", text: version, url: versionConfig.url)
+                        PropertyRow(label: Ghostty.i18n("macos-about.version"), text: version, url: versionConfig.url)
                     case .tip:
-                        PropertyRow(label: "Version", text: "Tip Release")
+                        PropertyRow(label: Ghostty.i18n("macos-about.version"), text: Ghostty.i18n("macos-about.tip-release"))
                     case .other(let v):
-                        PropertyRow(label: "Version", text: v)
+                        PropertyRow(label: Ghostty.i18n("macos-about.version"), text: v)
                     case .none:
                         EmptyView()
                     }
                     if let build {
-                        PropertyRow(label: "Build", text: build)
+                        PropertyRow(label: Ghostty.i18n("macos-about.build"), text: build)
                     }
                     if let commit, commit != "",
                        let url = githubURL?.appendingPathComponent("/commits/\(commit)") {
-                        PropertyRow(label: "Commit", text: commit, url: url)
+                        PropertyRow(label: Ghostty.i18n("macos-about.commit"), text: commit, url: url)
                     }
                 }
                 .frame(maxWidth: .infinity)
 
                 HStack(spacing: 8) {
                     if let url = docsURL {
-                        Button("Docs") {
+                        Button(Ghostty.i18n("macos-about.docs")) {
                             openURL(url)
                         }
                     }

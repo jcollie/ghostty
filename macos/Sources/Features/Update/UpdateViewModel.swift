@@ -47,27 +47,27 @@ class UpdateViewModel: ObservableObject {
         case .idle:
             return ""
         case .permissionRequest:
-            return "Enable Automatic Updates?"
+            return Ghostty.i18n("macos-update-status.permission")
         case .checking:
-            return "Checking for Updates…"
+            return Ghostty.i18n("macos-update-status.checking")
         case .updateAvailable(let update):
             let version = update.appcastItem.displayVersionString
             if !version.isEmpty {
-                return "Update Available: \(version)"
+                return Ghostty.i18n("macos-update-status.available-version", ["version": .string(version)])
             }
-            return "Update Available"
+            return Ghostty.i18n("macos-update-status.available")
         case .downloading(let download):
             if let expectedLength = download.expectedLength, expectedLength > 0 {
                 let progress = Double(download.progress) / Double(expectedLength)
-                return String(format: "Downloading: %.0f%%", progress * 100)
+                return Ghostty.i18n("macos-update-status.downloading-percent", ["percent": Self.percent(progress)])
             }
-            return "Downloading…"
+            return Ghostty.i18n("macos-update-status.downloading")
         case .extracting(let extracting):
-            return String(format: "Preparing: %.0f%%", extracting.progress * 100)
+            return Ghostty.i18n("macos-update-status.preparing-percent", ["percent": Self.percent(extracting.progress)])
         case let .installing(install):
-            return install.appcastItem != nil ? "Restart to Complete Update" : "Installing…"
+            return install.appcastItem != nil ? Ghostty.i18n("macos-update-status.restart") : Ghostty.i18n("macos-update-status.installing")
         case .notFound:
-            return "No Updates Available"
+            return Ghostty.i18n("macos-update-status.not-found")
         case .error(let err):
             return err.error.localizedDescription
         }
@@ -78,12 +78,18 @@ class UpdateViewModel: ObservableObject {
     var maxWidthText: String {
         switch state {
         case .downloading:
-            return "Downloading: 100%"
+            return Ghostty.i18n("macos-update-status.downloading-percent", ["percent": Self.percent(1)])
         case .extracting:
-            return "Preparing: 100%"
+            return Ghostty.i18n("macos-update-status.preparing-percent", ["percent": Self.percent(1)])
         default:
             return text
         }
+    }
+
+    /// A fraction from 0 to 1 as a whole percentage, for a message's
+    /// `$percent`.
+    private static func percent(_ fraction: Double) -> Ghostty.I18nArg {
+        .number((fraction * 100).rounded())
     }
 
     /// The SF Symbol icon name for the current update state.
@@ -117,25 +123,28 @@ class UpdateViewModel: ObservableObject {
         case .idle:
             return ""
         case .permissionRequest:
-            return "Configure automatic update preferences"
+            return Ghostty.i18n("macos-update-status.permission-description")
         case .checking:
-            return "Please wait while we check for available updates"
+            return Ghostty.i18n("macos-update-status.checking-description")
         case .updateAvailable(let update):
-            return update.releaseNotes?.label ?? "Download and install the latest version"
+            return update.releaseNotes?.label ?? Ghostty.i18n("macos-update-status.available-description")
         case .downloading:
-            return "Downloading the update package"
+            return Ghostty.i18n("macos-update-status.downloading-description")
         case .extracting:
-            return "Extracting and preparing the update"
+            return Ghostty.i18n("macos-update-status.preparing-description")
         case let .installing(install):
             if let item = install.appcastItem {
-                return "The update is ready. Version: \(item.displayVersionString)"
+                return Ghostty.i18n(
+                    "macos-update-status.ready-description",
+                    ["version": .string(item.displayVersionString)]
+                )
             } else {
-                return "Installing update and preparing to restart"
+                return Ghostty.i18n("macos-update-status.installing-description")
             }
         case .notFound:
-            return "You are running the latest version"
+            return Ghostty.i18n("macos-update-status.not-found-description")
         case .error:
-            return "An error occurred during the update process"
+            return Ghostty.i18n("macos-update-status.error-description")
         }
     }
 
@@ -413,9 +422,9 @@ enum UpdateState: Equatable {
 
         var label: String {
             switch self {
-            case .commit: return "View GitHub Commit"
-            case .compareTip: return "Changes Since This Tip Release"
-            case .tagged: return "View Release Notes"
+            case .commit: return Ghostty.i18n("macos-update-status.commit-notes")
+            case .compareTip: return Ghostty.i18n("macos-update-status.tip-notes")
+            case .tagged: return Ghostty.i18n("macos-update-status.release-notes")
             }
         }
     }

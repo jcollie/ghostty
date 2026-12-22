@@ -34,6 +34,7 @@ class ConfigurationErrorsController: NSWindowController, NSWindowDelegate, Confi
 
     override func windowDidLoad() {
         guard let window = window else { return }
+        window.title = Ghostty.i18n("config-errors-dialog")
         window.center()
         window.level = .popUpMenu
         window.contentView = NSHostingView(rootView: ConfigurationErrorsView(model: self))

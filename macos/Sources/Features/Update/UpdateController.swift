@@ -78,8 +78,8 @@ class UpdateController {
             )
             accessoryView.frame = .init(origin: .zero, size: accessoryView.fittingSize)
             alert.accessoryView = accessoryView
-            alert.addButton(withTitle: "Restart Now")
-            alert.addButton(withTitle: "Restart Later")
+            alert.addButton(withTitle: Ghostty.i18n("macos-update-restart-dialog.restart-now"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-update-restart-dialog.restart-later"))
                 .keyEquivalent = .init([KeyboardShortcut(.escape).key.character])
             switch alert.runModal() {
             case .alertFirstButtonReturn:
@@ -108,10 +108,10 @@ private struct InstallingAccessoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Restart Required")
+                Text(Ghostty.i18n("macos-update-restart-dialog"))
                     .font(.system(size: 13, weight: .semibold))
 
-                Text("The update is ready. Please restart the application to complete the installation.")
+                Text(Ghostty.i18n("macos-update-restart-dialog.body"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -120,7 +120,7 @@ private struct InstallingAccessoryView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Link(destination: releaseNotesURL) {
                             HStack(spacing: 6) {
-                                Text("Version:")
+                                Text(Ghostty.i18n("macos-update-restart-dialog.version"))
                                     .foregroundColor(.secondary)
                                     .frame(width: 60, alignment: .trailing)
                                 Text(item.displayVersionString)
@@ -130,7 +130,7 @@ private struct InstallingAccessoryView: View {
 
                         if let date = item.date {
                             HStack(spacing: 6) {
-                                Text("Released:")
+                                Text(Ghostty.i18n("macos-update-restart-dialog.released"))
                                     .foregroundColor(.secondary)
                                     .frame(width: 60, alignment: .trailing)
                                 Text(date.formatted(date: .abbreviated, time: .omitted))
