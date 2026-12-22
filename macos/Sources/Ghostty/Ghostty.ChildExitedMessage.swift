@@ -30,7 +30,6 @@ extension Ghostty {
                 } else {
                     formatter.unitOptions = .providedUnit
                 }
-                formatter.locale = .init(identifier: "en_US")
                 text = Ghostty.i18n(
                     "macos-child-exited.exited-after",
                     ["duration": .string(formatter.string(from: measure))]
