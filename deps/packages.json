@@ -4,6 +4,11 @@
     "url": "https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz",
     "hash": "sha256-hGxCOwFcqc+1V55j/4rmvMlwvISRHFwA5eK5CHrLaA8="
   },
+  "bidi-0.1.0-dev-irEy5SAiBAC8vkgGEHjqCbWFLn2J8b6G_j_Io80s--LV": {
+    "name": "bidi",
+    "url": "git+https://git.jcollie.dev/jeff/zig-bidi.git#443ab621f429d94e3f742d08e54f8f94b9d70970",
+    "hash": "sha256-RlpnOzWyEYgn5eXvYdAd7qRLxKEWPnTvNfCIfWccDso="
+  },
   "N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr": {
     "name": "bindings",
     "url": "https://deps.files.ghostty.org/DearBindings_v0.17_ImGui_v1.92.5-docking.tar.gz",
@@ -19,10 +24,10 @@
     "url": "git+https://git.jcollie.dev/jeff/zig-datetime.git#7c6f2d07e5425377c6e65a5d08fd4ad49c56b8ec",
     "hash": "sha256-+5Pi8CmvHcM3c6nrkg9mBowS+wygfpSht+2h0JLGuKs="
   },
-  "fluent-0.4.0-N_WW89CwdQCjiy677hbvo1YkWWlPkF4nW8TDdpVh0iu8": {
+  "fluent-0.5.0-N_WW87ZQdgCuBgWuP1fBNmSYXfji3jt8EOKIjPxPLEoz": {
     "name": "fluent",
-    "url": "git+https://git.jcollie.dev/jeff/zig-fluent.git#d021cd92510ddb93bfaecafddddbb1eb52873240",
-    "hash": "sha256-O5xGkNQsFmozNr+xDmsO0bXla26nEM+76PDLoXG6VfE="
+    "url": "git+https://git.jcollie.dev/jeff/zig-fluent.git#f20693806fe8018b72896e46e586c741b7c7046e",
+    "hash": "sha256-5UgczzDCwFGWemAhi+X+LZxIlBTLOoX+Z1Z4EzmrxFQ="
   },
   "N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ": {
     "name": "fontconfig",

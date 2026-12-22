@@ -38,8 +38,8 @@
         },
         .fluent = .{
             // jcollie/zig-fluent
-            .url = "git+https://git.jcollie.dev/jeff/zig-fluent.git#d021cd92510ddb93bfaecafddddbb1eb52873240",
-            .hash = "fluent-0.4.0-N_WW89CwdQCjiy677hbvo1YkWWlPkF4nW8TDdpVh0iu8",
+            .url = "git+https://git.jcollie.dev/jeff/zig-fluent.git#f20693806fe8018b72896e46e586c741b7c7046e",
+            .hash = "fluent-0.5.0-N_WW87ZQdgCuBgWuP1fBNmSYXfji3jt8EOKIjPxPLEoz",
             .lazy = true,
         },
         .vaxis = .{

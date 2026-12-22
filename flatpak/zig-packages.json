@@ -6,6 +6,12 @@
     "sha256": "cbe70387fdec7ba9bdaea4c28f1ea4a09a771eec03fd8165bff1f9ae9f604daa"
   },
   {
+    "type": "git",
+    "url": "https://git.jcollie.dev/jeff/zig-bidi.git",
+    "commit": "443ab621f429d94e3f742d08e54f8f94b9d70970",
+    "dest": "vendor/p/bidi-0.1.0-dev-irEy5SAiBAC8vkgGEHjqCbWFLn2J8b6G_j_Io80s--LV"
+  },
+  {
     "type": "archive",
     "url": "https://deps.files.ghostty.org/DearBindings_v0.17_ImGui_v1.92.5-docking.tar.gz",
     "dest": "vendor/p/N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr",
@@ -26,8 +32,8 @@
   {
     "type": "git",
     "url": "https://git.jcollie.dev/jeff/zig-fluent.git",
-    "commit": "d021cd92510ddb93bfaecafddddbb1eb52873240",
-    "dest": "vendor/p/fluent-0.4.0-N_WW89CwdQCjiy677hbvo1YkWWlPkF4nW8TDdpVh0iu8"
+    "commit": "f20693806fe8018b72896e46e586c741b7c7046e",
+    "dest": "vendor/p/fluent-0.5.0-N_WW87ZQdgCuBgWuP1fBNmSYXfji3jt8EOKIjPxPLEoz"
   },
   {
     "type": "archive",
