@@ -462,6 +462,20 @@ typedef struct {
   bool sentinel;
 } ghostty_string_s;
 
+typedef enum {
+  GHOSTTY_I18N_ARG_STRING,
+  GHOSTTY_I18N_ARG_NUMBER,
+} ghostty_i18n_arg_e;
+
+// One argument to ghostty_translate_args. `string` is read when `tag` is
+// GHOSTTY_I18N_ARG_STRING and `number` when it is GHOSTTY_I18N_ARG_NUMBER.
+typedef struct {
+  const char* name;
+  ghostty_i18n_arg_e tag;
+  const char* GHOSTTY_NULLABLE string;
+  double number;
+} ghostty_i18n_arg_s;
+
 typedef struct {
   double tl_px_x;
   double tl_px_y;
@@ -1177,6 +1191,20 @@ GHOSTTY_API ghostty_info_s ghostty_info(void);
 // returned (the same pointer), so it must stay valid while the result is
 // in use.
 GHOSTTY_API const char* ghostty_translate(const char*);
+
+// Format a message in Ghostty's catalog with arguments, in the current
+// application language: ghostty_translate for messages that take them.
+// Each argument names a variable (without the `$`) and gives it a string
+// or a number. A number is formatted for the language and selects the
+// plural form; a string is used as is. Like every placeable, a value is
+// wrapped in Unicode isolation marks (U+2068 ... U+2069).
+//
+// The caller owns the result and frees it with ghostty_string_free. For an
+// unknown identifier the result is a copy of the identifier; it is empty
+// only if memory ran out.
+GHOSTTY_API ghostty_string_s ghostty_translate_args(const char*,
+                                                    const ghostty_i18n_arg_s*,
+                                                    size_t);
 GHOSTTY_API void ghostty_string_free(ghostty_string_s);
 
 GHOSTTY_API ghostty_config_t GHOSTTY_NULLABLE ghostty_config_new();

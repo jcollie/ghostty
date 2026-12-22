@@ -57,17 +57,22 @@ pub fn main(init: std.process.Init) !void {
     try stdout.end();
 }
 
-/// Write the `Id` enum and its `variables` table for `resource`.
-fn generate(
+/// One message or attribute of the source catalog.
+pub const Pattern = struct {
+    /// `message`, or `message.attribute`.
+    id: []const u8,
+    /// The variables it refers to, each once, in the order they first appear.
+    vars: []const []const u8,
+    /// Its English if it is plain text once terms are substituted.
+    text: ?[]const u8,
+};
+
+/// Every message and attribute of `resource`, in the order the file defines
+/// them. Allocated from `alloc` and never freed piecemeal: pass an arena.
+pub fn collect(
     alloc: std.mem.Allocator,
     resource: fluent.syntax.Resource,
-    w: *std.Io.Writer,
-) !void {
-    const Pattern = struct {
-        id: []const u8,
-        vars: []const []const u8,
-        text: ?[]const u8,
-    };
+) std.mem.Allocator.Error![]const Pattern {
     var patterns: std.ArrayList(Pattern) = .empty;
 
     // Terms first, so a message can use one defined below it.
@@ -94,6 +99,16 @@ fn generate(
             .text = try plainText(alloc, &terms, attr.value),
         });
     }
+    return patterns.items;
+}
+
+/// Write the `Id` enum and its `variables` table for `resource`.
+fn generate(
+    alloc: std.mem.Allocator,
+    resource: fluent.syntax.Resource,
+    w: *std.Io.Writer,
+) !void {
+    const patterns = try collect(alloc, resource);
 
     try w.writeAll(
         \\// THIS FILE IS AUTO GENERATED from i18n/en-US.ftl by
@@ -104,7 +119,7 @@ fn generate(
         \\pub const Id = enum {
         \\
     );
-    for (patterns.items) |p| try w.print("    {f},\n", .{std.zig.fmtId(p.id)});
+    for (patterns) |p| try w.print("    {f},\n", .{std.zig.fmtId(p.id)});
     try w.writeAll(
         \\};
         \\
@@ -113,7 +128,7 @@ fn generate(
         \\pub const variables = [_][]const []const u8{
         \\
     );
-    for (patterns.items) |p| {
+    for (patterns) |p| {
         try w.writeAll("    &.{");
         for (p.vars, 0..) |v, i| {
             if (i > 0) try w.writeAll(", ");
@@ -129,7 +144,7 @@ fn generate(
         \\pub const source_text = [_]?[:0]const u8{
         \\
     );
-    for (patterns.items) |p| {
+    for (patterns) |p| {
         if (p.text) |t|
             try w.print("    \"{f}\",\n", .{std.zig.fmtString(t)})
         else

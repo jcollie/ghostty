@@ -176,6 +176,76 @@ pub export fn ghostty_translate(id: [*:0]const u8) [*:0]const u8 {
     return i18n.t(message);
 }
 
+/// One argument to `ghostty_translate_args`: ghostty_i18n_arg_s.
+pub const TranslateArg = extern struct {
+    /// The variable's name, without the `$`.
+    name: [*:0]const u8,
+    tag: Tag,
+    /// The value when `tag` is `string`; ignored otherwise.
+    string: ?[*:0]const u8,
+    /// The value when `tag` is `number`; ignored otherwise.
+    number: f64,
+
+    /// ghostty_i18n_arg_e
+    pub const Tag = enum(c_int) {
+        string,
+        number,
+
+        test "ghostty.h TranslateArg.Tag" {
+            try @import("lib/main.zig").checkGhosttyHEnum(Tag, "GHOSTTY_I18N_ARG_");
+        }
+    };
+
+    test "ghostty.h TranslateArg layout" {
+        if (comptime builtin.cpu.arch.isWasm()) return error.SkipZigTest;
+        if (comptime builtin.os.tag == .windows) return error.SkipZigTest;
+
+        const testing = std.testing;
+        const C = @import("ghostty-h").ghostty_i18n_arg_s;
+        try testing.expectEqual(@sizeOf(C), @sizeOf(TranslateArg));
+        inline for (.{ "name", "tag", "string", "number" }) |field| {
+            try testing.expectEqual(@offsetOf(C, field), @offsetOf(TranslateArg, field));
+        }
+    }
+};
+
+/// Format a message in Ghostty's catalog with arguments, in the current
+/// application language: the counterpart of `ghostty_translate` for
+/// messages that take them. A number argument is formatted for the
+/// language and selects a plural form; a string argument is used as is.
+///
+/// The caller owns the result and frees it with `ghostty_string_free`. For
+/// an unknown identifier the result is a copy of `id`, and it is empty only
+/// if memory ran out.
+pub export fn ghostty_translate_args(
+    id: [*:0]const u8,
+    args: ?[*]const TranslateArg,
+    len: usize,
+) String {
+    const i18n = internal_os.i18n;
+    const alloc = global.alloc();
+    const id_slice = std.mem.span(id);
+
+    const message = std.meta.stringToEnum(i18n.Id, id_slice) orelse {
+        const copy = alloc.dupeSentinel(u8, id_slice, 0) catch return .empty;
+        return .fromSlice(copy);
+    };
+
+    const c_args: []const TranslateArg = if (args) |a| a[0..len] else &.{};
+    const fluent_args = alloc.alloc(std.meta.Child(i18n.Args), c_args.len) catch return .empty;
+    defer alloc.free(fluent_args);
+    for (c_args, fluent_args) |c_arg, *arg| arg.* = .{
+        .name = std.mem.span(c_arg.name),
+        .value = switch (c_arg.tag) {
+            .string => .{ .string = if (c_arg.string) |s| std.mem.span(s) else "" },
+            .number => .{ .number = .{ .value = c_arg.number } },
+        },
+    };
+
+    const result = i18n.fmt(alloc, message, fluent_args) catch return .empty;
+    return .fromSlice(result);
+}
+
 /// Free a string allocated by Ghostty.
 pub export fn ghostty_string_free(str: String) void {
     str.deinit();
@@ -230,6 +300,64 @@ pub const DllMain = if (builtin.target.os.tag == .windows) struct {
         }
     }
 }.handler else void;
+
+test "ghostty_translate_args" {
+    const testing = std.testing;
+    const i18n = internal_os.i18n;
+
+    var environ: std.process.Environ.Map = .init(testing.allocator);
+    defer environ.deinit();
+    try environ.put("LANG", "en_US.UTF-8");
+    try i18n.load(testing.allocator, &environ);
+    defer i18n.unload();
+
+    // A string argument selects a variant.
+    {
+        const args = [_]TranslateArg{
+            .{ .name = "target", .tag = .string, .string = "tab", .number = 0 },
+        };
+        const s = ghostty_translate_args("close-confirm-dialog", &args, args.len);
+        defer s.deinit();
+        try testing.expectEqualStrings("Close Tab?", s.ptr.?[0..s.len]);
+    }
+
+    // A number argument selects a plural form and is formatted. The select
+    // expression is a placeable too, so the chosen variant is isolated as
+    // well as the number inside it.
+    inline for (.{ .{ 1, "byte" }, .{ 2, "bytes" } }) |case| {
+        const args = [_]TranslateArg{
+            .{ .name = "bytes", .tag = .number, .string = null, .number = case[0] },
+            .{ .name = "kib", .tag = .number, .string = null, .number = 0 },
+        };
+        const s = ghostty_translate_args(
+            "inspector-screen-other-state.memory-usage-value",
+            &args,
+            args.len,
+        );
+        defer s.deinit();
+        try testing.expectEqualStrings(
+            std.fmt.comptimePrint(
+                "\u{2068}\u{2068}{d}\u{2069} {s}\u{2069} (\u{2068}0\u{2069} KiB)",
+                .{ case[0], case[1] },
+            ),
+            s.ptr.?[0..s.len],
+        );
+    }
+
+    // A message with no arguments, through the same call.
+    {
+        const s = ghostty_translate_args("window-main-menu.copy", null, 0);
+        defer s.deinit();
+        try testing.expectEqualStrings("Copy", s.ptr.?[0..s.len]);
+    }
+
+    // An unknown identifier comes back as itself.
+    {
+        const s = ghostty_translate_args("no-such-message", null, 0);
+        defer s.deinit();
+        try testing.expectEqualStrings("no-such-message", s.ptr.?[0..s.len]);
+    }
+}
 
 test "ghostty_string_s empty string" {
     const testing = std.testing;

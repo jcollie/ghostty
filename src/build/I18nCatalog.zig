@@ -93,6 +93,33 @@ pub fn init(b: *std.Build, cfg: *const Config) !?I18nCatalog {
 
         const ids_test = b.addTest(.{ .name = "i18n-ids-test", .root_module = exe.root_module });
         test_step.dependOn(&b.addRunArtifact(ids_test).step);
+
+        // The macOS app's use of the catalog, checked on every platform
+        // because the app itself builds only on macOS. Skipped where the
+        // app's sources are not present, as in the libghostty-vt tarball.
+        const macos_sources = "macos/Sources";
+        if (b.root.access(b.graph.io, macos_sources, .{})) |_| {
+            const macos_exe = b.addExecutable(.{
+                .name = "macos-i18n-check",
+                .root_module = b.createModule(.{
+                    .root_source_file = b.path("src/build/macos_i18n_check.zig"),
+                    .target = b.graph.host,
+                    .optimize = .Debug,
+                    .imports = &.{.{ .name = "fluent", .module = fluent.module("fluent") }},
+                }),
+            });
+            const macos_check = b.addRunArtifact(macos_exe);
+            macos_check.setName("macos i18n check");
+            macos_check.addFileArg(source_path);
+            macos_check.addDirectoryArg(b.path(macos_sources));
+            macos_check.addFileArg(b.path("macos/Ghostty-Info.plist"));
+            macos_check.addArg(source_locale);
+            macos_check.addArgs(tags);
+            test_step.dependOn(&macos_check.step);
+
+            const macos_test = b.addTest(.{ .name = "macos-i18n-check-test", .root_module = macos_exe.root_module });
+            test_step.dependOn(&b.addRunArtifact(macos_test).step);
+        } else |_| {}
     }
 
     const status_step = b.step("i18n-status", "Report how complete each translation is");
