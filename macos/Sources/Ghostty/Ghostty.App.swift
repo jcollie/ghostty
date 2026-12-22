@@ -968,7 +968,7 @@ extension Ghostty {
                     let alert = NSAlert()
                     alert.messageText = Ghostty.i18n("macos-tabs-disabled-error")
                     alert.informativeText = Ghostty.i18n("macos-tabs-disabled-error.body")
-                    alert.addButton(withTitle: Ghostty.i18n("macos-tabs-disabled-error.ok"))
+                    alert.addButton(withTitle: Ghostty.i18n("macos-button.ok"))
                     alert.alertStyle = .warning
                     _ = alert.runModal()
                     return

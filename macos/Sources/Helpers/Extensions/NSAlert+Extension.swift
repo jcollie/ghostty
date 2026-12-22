@@ -11,7 +11,7 @@ extension NSAlert {
         alert.informativeText = informativeText
         alert.addButton(withTitle: Ghostty.i18n("macos-review-windows-dialog.review"))
         alert.addButton(withTitle: terminateNowButtonTitle)
-        alert.addButton(withTitle: Ghostty.i18n("macos-review-windows-dialog.cancel"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-button.cancel"))
         alert.alertStyle = .warning
 
         return alert

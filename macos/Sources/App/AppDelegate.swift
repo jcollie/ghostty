@@ -557,7 +557,7 @@ class AppDelegate: NSObject,
                 let alert = NSAlert()
                 alert.messageText = Ghostty.i18n("macos-execute-file-dialog.refused")
                 alert.informativeText = Ghostty.i18n("macos-execute-file-dialog.refused-body")
-                alert.addButton(withTitle: Ghostty.i18n("macos-execute-file-dialog.ok"))
+                alert.addButton(withTitle: Ghostty.i18n("macos-button.ok"))
                 alert.alertStyle = .warning
                 alert.runModal()
                 return false
@@ -587,7 +587,7 @@ class AppDelegate: NSObject,
             let alert = NSAlert()
             alert.messageText = Ghostty.i18n("macos-execute-file-dialog", ["path": .string(filename)])
             alert.addButton(withTitle: Ghostty.i18n("macos-execute-file-dialog.allow"))
-            alert.addButton(withTitle: Ghostty.i18n("macos-execute-file-dialog.cancel"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-button.cancel"))
             alert.alertStyle = .warning
             switch alert.runModal() {
             case .alertFirstButtonReturn:

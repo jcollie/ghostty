@@ -650,7 +650,7 @@ class QuickTerminalController: BaseTerminalController {
         let alert = NSAlert()
         alert.messageText = Ghostty.i18n("macos-new-tab-error")
         alert.informativeText = Ghostty.i18n("macos-new-tab-error.quick-terminal")
-        alert.addButton(withTitle: Ghostty.i18n("macos-new-tab-error.ok"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-button.ok"))
         alert.alertStyle = .warning
         alert.beginSheetModal(for: window)
     }

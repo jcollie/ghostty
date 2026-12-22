@@ -393,7 +393,7 @@ class BaseTerminalController: NSWindowController,
         alert.messageText = messageText
         alert.informativeText = informativeText
         alert.addButton(withTitle: confirmButtonTitle)
-        alert.addButton(withTitle: Ghostty.i18n("macos-close-confirm-dialog.cancel"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-button.cancel"))
         alert.alertStyle = .warning
         // Store our alert so we only ever show one.
         self.alert = alert
@@ -436,8 +436,8 @@ class BaseTerminalController: NSWindowController,
         textField.stringValue = titleOverride ?? window.title
         alert.accessoryView = textField
 
-        alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.ok"))
-        alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.cancel"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-button.ok"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-button.cancel"))
 
         alert.window.initialFirstResponder = textField
 

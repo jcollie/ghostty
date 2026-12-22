@@ -435,7 +435,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             let alert = NSAlert()
             alert.messageText = Ghostty.i18n("macos-new-tab-error")
             alert.informativeText = Ghostty.i18n("macos-new-tab-error.fullscreen")
-            alert.addButton(withTitle: Ghostty.i18n("macos-new-tab-error.ok"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-button.ok"))
             alert.alertStyle = .warning
             alert.beginSheetModal(for: parent)
             return nil
@@ -1016,7 +1016,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         alert.messageText = Ghostty.i18n("macos-close-confirm-dialog.all-windows")
         alert.informativeText = Ghostty.i18n("macos-close-confirm-dialog.all-windows-body")
         alert.addButton(withTitle: Ghostty.i18n("macos-close-confirm-dialog.close-all-windows"))
-        alert.addButton(withTitle: Ghostty.i18n("macos-close-confirm-dialog.cancel"))
+        alert.addButton(withTitle: Ghostty.i18n("macos-button.cancel"))
         alert.alertStyle = .warning
         alert.beginSheetModal(for: confirmWindow, completionHandler: { response in
             if response == .alertFirstButtonReturn {

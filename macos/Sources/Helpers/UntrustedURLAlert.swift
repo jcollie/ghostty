@@ -19,7 +19,7 @@ enum UntrustedURLAlert {
             alert.messageText = Ghostty.i18n("macos-open-link-dialog")
             alert.informativeText = body
             alert.accessoryView = targetView(displayString)
-            alert.addButton(withTitle: Ghostty.i18n("macos-open-link-dialog.cancel"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-button.cancel"))
             alert.addButton(withTitle: Ghostty.i18n("macos-open-link-dialog.open"))
 
             present(alert) { response in
@@ -41,7 +41,7 @@ enum UntrustedURLAlert {
             alert.messageText = Ghostty.i18n("macos-blocked-link-dialog")
             alert.informativeText = reason.message
             alert.accessoryView = targetView(displayString)
-            alert.addButton(withTitle: Ghostty.i18n("macos-blocked-link-dialog.ok"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-button.ok"))
             alert.addButton(withTitle: Ghostty.i18n("macos-blocked-link-dialog.copy"))
 
             present(alert) { response in

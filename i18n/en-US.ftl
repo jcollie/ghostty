@@ -960,6 +960,16 @@ macos-tab-menu =
     .teal = Teal
     .graphite = Graphite
 
+## Buttons (macOS)
+
+# OK and Cancel, shared by every dialog that has them. They acknowledge or
+# dismiss a dialog without acting on anything, so their wording does not
+# depend on the dialog, and AppKit's own panels word them once too. A button
+# that does something -- Close, Allow, Paste -- belongs to its dialog.
+macos-button =
+    .ok = OK
+    .cancel = Cancel
+
 ## Asking before closing something with a running process in it (macOS).
 ## Each heading is followed by its body.
 
@@ -981,7 +991,6 @@ macos-close-confirm-dialog =
     .close = Close
     .close-all-windows = Close All Windows
     .terminate = Terminate
-    .cancel = Cancel
 
 # Asked instead when several windows have running processes. $count is how
 # many, and is always more than one.
@@ -992,7 +1001,6 @@ macos-review-windows-dialog =
     .review = Review Windows...
     .terminate = Terminate Processes
     .close = Close
-    .cancel = Cancel
 
 ## Other dialogs (macOS)
 
@@ -1000,17 +1008,13 @@ macos-title-dialog =
     .tab = Change Tab Title
     .terminal = Change Terminal Title
     .body = Leave blank to restore the default.
-    .ok = OK
-    .cancel = Cancel
 
 # Opening a file with Ghostty, by dropping it on the Dock icon or from
 # the Finder, runs it. $path is the file.
 macos-execute-file-dialog = Allow { -app-name } to execute "{ $path }"?
     .allow = Allow
-    .cancel = Cancel
     .refused = Cannot Execute File
     .refused-body = This file's path contains hidden control characters, which could make { -app-name } run a different command than the one shown.
-    .ok = OK
 
 # $error is the system's own description of what went wrong.
 macos-default-terminal-error = Failed to Set Default Terminal
@@ -1020,11 +1024,9 @@ macos-default-terminal-error = Failed to Set Default Terminal
 macos-new-tab-error = Cannot Create New Tab
     .fullscreen = New tabs are unsupported while in non-native fullscreen. Exit fullscreen and try again.
     .quick-terminal = Tabs aren't supported in the Quick Terminal.
-    .ok = OK
 
 macos-tabs-disabled-error = Tabs are disabled
     .body = Enable window decorations to use tabs
-    .ok = OK
 
 # Shortcuts asking to control Ghostty. The .remember attributes label a
 # checkbox; $count is how many of the unit named.
@@ -1059,7 +1061,6 @@ macos-permission-dialog =
 macos-open-link-dialog = Open Link from Terminal Output?
     .body = This link will open in “{ $app }”. Only continue if you recognize and trust the destination.
     .body-default-app = This link will open in the default application. Only continue if you recognize and trust the destination.
-    .cancel = Cancel
     .open = Open Link
 
 # A link from the terminal's output that is refused. The body is one of the
@@ -1070,7 +1071,6 @@ macos-blocked-link-dialog = { -app-name } Blocked This Link
     .invalid-web-url = The web target does not contain a valid host.
     .inaccessible-file = The local target does not exist or is not a regular file or directory.
     .unsafe-file = Opening this local target could execute code.
-    .ok = OK
     .copy = Copy Link
 
 # The parts of the clipboard dialog whose wording differs from the GTK
@@ -1084,7 +1084,6 @@ macos-clipboard-confirm-dialog =
     .write-body =
         An application is attempting to write to the clipboard.
         The content to write is shown below.
-    .cancel = Cancel
     .deny = Deny
     .paste = Paste
     .allow = Allow
@@ -1161,7 +1160,6 @@ macos-update-popover =
     .not-now = Not Now
     .allow = Allow
     .checking = Checking for updates…
-    .cancel = Cancel
     .available = Update Available
     .version = Version:
     .size = Size:
@@ -1173,7 +1171,6 @@ macos-update-popover =
     .preparing = Preparing Update
     .not-found = No Updates Found
     .not-found-body = You're already running the latest version.
-    .ok = OK
     .failed = Update Failed
     .retry = Retry
 

@@ -584,8 +584,8 @@ extension Ghostty {
             alert.accessoryView = textField
 
             // Add buttons
-            alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.ok"))
-            alert.addButton(withTitle: Ghostty.i18n("macos-title-dialog.cancel"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-button.ok"))
+            alert.addButton(withTitle: Ghostty.i18n("macos-button.cancel"))
 
             // Make the text field the first responder so it gets focus
             alert.window.initialFirstResponder = textField

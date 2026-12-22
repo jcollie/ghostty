@@ -14,7 +14,7 @@ struct ClipboardConfirmationView: View {
         static func text(_ action: Action, _ reason: Ghostty.ClipboardRequest) -> String {
             switch (action, reason) {
             case (.cancel, .paste):
-                return Ghostty.i18n("macos-clipboard-confirm-dialog.cancel")
+                return Ghostty.i18n("macos-button.cancel")
             case (.cancel, .osc_52_read), (.cancel, .osc_52_write),
                  (.cancel, .kitty_read), (.cancel, .kitty_write):
                 return Ghostty.i18n("macos-clipboard-confirm-dialog.deny")

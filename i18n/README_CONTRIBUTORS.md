@@ -19,7 +19,9 @@ misspelled or missing identifier is a compile error.
 Name messages after the UI element they belong to, and put the parts of one
 element — a dialog's body and buttons, a menu's items — in attributes of one
 message. Give each place a string appears its own message, even when the
-English is the same, so that a translation can word them differently. Leave a
+English is the same, so that a translation can word them differently. The one
+exception is the macOS app's OK and Cancel buttons, `macos-button`, which only
+acknowledge or dismiss a dialog and are worded the same everywhere. Leave a
 comment above the message when where it appears, or what a variable holds, is
 not obvious from the identifier.
 

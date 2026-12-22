@@ -105,7 +105,7 @@ private struct CheckingView: View {
 
             HStack {
                 Spacer()
-                Button(Ghostty.i18n("macos-update-popover.cancel")) {
+                Button(Ghostty.i18n("macos-button.cancel")) {
                     checking.cancel()
                     dismiss()
                 }
@@ -240,7 +240,7 @@ private struct DownloadingView: View {
 
             HStack {
                 Spacer()
-                Button(Ghostty.i18n("macos-update-popover.cancel")) {
+                Button(Ghostty.i18n("macos-button.cancel")) {
                     download.cancel()
                     dismiss()
                 }
@@ -289,7 +289,7 @@ private struct NotFoundView: View {
 
             HStack {
                 Spacer()
-                Button(Ghostty.i18n("macos-update-popover.ok")) {
+                Button(Ghostty.i18n("macos-button.ok")) {
                     notFound.acknowledgement()
                     dismiss()
                 }
@@ -323,7 +323,7 @@ private struct UpdateErrorView: View {
             }
 
             HStack(spacing: 8) {
-                Button(Ghostty.i18n("macos-update-popover.ok")) {
+                Button(Ghostty.i18n("macos-button.ok")) {
                     error.dismiss()
                     dismiss()
                 }
