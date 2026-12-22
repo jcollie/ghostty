@@ -24,6 +24,12 @@ global-keybind-unavailable = Global keybind unavailable
     .revoked = The keybind was revoked by the system.
     .denied = The keybind was denied by the system.
 
+# What the desktop's keyboard settings call a global keybind, for an action
+# the command palette has no command for. One that has a command is called by
+# that command's title.
+global-keybind-action =
+    .toggle-quick-terminal = Toggle Quick Terminal
+
 ## The file chooser for exporting terminal IO events, used by the inspector
 
 export-io-events-dialog = Export Terminal IO Events

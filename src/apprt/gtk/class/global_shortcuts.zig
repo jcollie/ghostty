@@ -6,7 +6,9 @@ const glib = @import("glib");
 const gobject = @import("gobject");
 const global = @import("../../../global.zig");
 
-const Binding = @import("../../../input.zig").Binding;
+const input = @import("../../../input.zig");
+const Binding = input.Binding;
+const i18n = @import("../../../os/main.zig").i18n;
 const key = @import("../key.zig");
 const Common = @import("../class.zig").Common;
 const Application = @import("application.zig").Application;
@@ -302,12 +304,10 @@ pub const GlobalShortcuts = extern struct {
                     var it = priv.map.iterator();
                     while (it.next()) |entry| {
                         const trigger = entry.key_ptr.*.ptr;
-                        const action = std.mem.printSentinel(
+                        const action = describe(
+                            entry.value_ptr.*,
                             &action_buf,
-                            "{f}",
-                            .{entry.value_ptr.*},
-                            0,
-                        ) catch continue;
+                        ) orelse continue;
 
                         binds.addParsed(
                             "(%s, {'description': <%s>, 'preferred_trigger': <%s>})",
@@ -685,6 +685,18 @@ pub const GlobalShortcuts = extern struct {
 const Token = [16]u8;
 
 /// Generate a random token suitable for use in requests.
+/// What the desktop's keyboard settings call a global keybind: the title of
+/// the command palette's command for the same action, a name of its own for
+/// an action the palette has no command for, or else the action as it is
+/// written in the configuration. Null if that does not fit in `buf`.
+fn describe(action: Binding.Action, buf: []u8) ?[:0]const u8 {
+    if (input.command.idsFor(action)) |ids| return i18n.t(ids.title);
+    return switch (action) {
+        .toggle_quick_terminal => i18n.t(.@"global-keybind-action.toggle-quick-terminal"),
+        else => std.mem.printSentinel(buf, "{f}", .{action}, 0) catch null,
+    };
+}
+
 fn generateToken(buf: *Token) [:0]const u8 {
     // u28 takes up 7 bytes in hex, 8 bytes for "ghostty_" and 1 byte for NUL
     // 7 + 8 + 1 = 16

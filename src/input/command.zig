@@ -169,6 +169,15 @@ pub const default_ids: []const Command.Ids = ids: {
     break :ids &final;
 };
 
+/// The messages of the default command whose action is exactly `action`,
+/// parameter included, or null if no default command has that action.
+pub fn idsFor(action: Action) ?Command.Ids {
+    for (defaults, default_ids) |cmd, ids| {
+        if (cmd.action.equal(action)) return ids;
+    }
+    return null;
+}
+
 /// Defaults in C-compatible form.
 pub const defaultsC: []const Command.C = defaults: {
     @setEvalBranchQuota(100_000);
@@ -464,4 +473,21 @@ test "command defaults" {
     const testing = std.testing;
     try testing.expect(defaults.len > 0);
     try testing.expectEqual(defaults.len, defaultsC.len);
+}
+
+test "idsFor" {
+    const testing = std.testing;
+
+    try testing.expectEqual(
+        i18n.Id.@"command-new-window",
+        idsFor(.new_window).?.title,
+    );
+    try testing.expectEqual(
+        i18n.Id.@"command-new-split-right",
+        idsFor(.{ .new_split = .right }).?.title,
+    );
+
+    // The parameter has to match too, and some actions have no command.
+    try testing.expect(idsFor(.{ .goto_tab = 3 }) == null);
+    try testing.expect(idsFor(.toggle_quick_terminal) == null);
 }
