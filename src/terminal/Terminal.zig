@@ -4572,6 +4572,142 @@ fn modifyRect(self: *Terminal, rect: Rect, op: RectOp) void {
     }
 }
 
+/// DECCRA - Copy Rectangular Area. Everything about the cells is copied:
+/// text, style, protection, and hyperlinks. The source and destination may
+/// overlap. What doesn't fit on the screen at the destination is cut off.
+///
+/// `dst_top` and `dst_left` are where the top-left of the source goes. They
+/// are given like the coordinates of `src`, which is interpreted as in
+/// `eraseRect`. The cursor and its pending wrap state don't change.
+///
+/// Wide characters that are only half inside of the source are copied as
+/// blanks, and ones only half inside of the destination are erased.
+///
+/// This copies the source rows to temporary memory first. If that fails
+/// nothing is copied.
+pub fn copyRect(self: *Terminal, src: Rect, dst_top: u16, dst_left: u16) void {
+    const origin: ?ScrollingRegion = if (self.modes.get(.origin))
+        self.scrolling_region
+    else
+        null;
+    const from = src.resolve(self.rows, self.cols, origin) orelse return;
+
+    // This can't be empty because it extends to the bottom-right.
+    const to = (Rect{ .top = dst_top, .left = dst_left }).resolve(
+        self.rows,
+        self.cols,
+        origin,
+    ) orelse return;
+
+    const height = @min(from.bottom - from.top, to.bottom - to.top) + 1;
+    const width = @min(from.right - from.left, to.right - to.left) + 1;
+
+    const screen = self.screens.active;
+    defer screen.assertIntegrity();
+
+    // The rows of the source. Working from a copy means that the source and
+    // destination can overlap, and that growing the page of the destination
+    // can't free the source.
+    var copy = screen.pages.clone(self.gpa(), .{
+        .top = .{ .active = .{ .y = from.top } },
+        .bot = .{ .active = .{ .y = from.top + height - 1 } },
+    }) catch |err| {
+        log.warn("error copying rectangle, ignoring err={}", .{err});
+        return;
+    };
+    defer copy.deinit();
+
+    // We visit each row with the cursor for the same reasons as modifyRect.
+    const old_x = screen.cursor.x;
+    const old_y = screen.cursor.y;
+    const old_pending_wrap = screen.cursor.pending_wrap;
+    defer {
+        screen.cursorAbsolute(old_x, old_y);
+        screen.cursor.pending_wrap = old_pending_wrap;
+    }
+
+    const end = to.left + width;
+    var it = copy.rowIterator(.right_down, .{ .screen = .{} }, null);
+    for (0..height) |i| {
+        const src_pin = it.next().?;
+        const src_page = src_pin.node.page();
+        const src_row = src_pin.rowAndCell().row;
+
+        // Once cells are moved, what is left outside of the rectangle can
+        // be half of a wide character. We never look at those again.
+        src_page.pauseIntegrityChecks(true);
+        defer src_page.pauseIntegrityChecks(false);
+        shiftRectRow(src_page, src_row, from.left, to.left, width);
+
+        screen.cursorAbsolute(to.left, @intCast(to.top + i));
+        screen.splitCellBoundary(to.left);
+        screen.splitCellBoundary(end);
+
+        // The end of the line is replaced, so it no longer continues on the
+        // next row.
+        if (end == self.cols) screen.cursorResetWrap();
+
+        // Copying a full row also copies its wrap state, but the rows around
+        // the destination aren't the ones around the source.
+        src_row.wrap = false;
+        src_row.wrap_continuation = screen.cursor.page_row.wrap_continuation;
+
+        _ = screen.clonePartialRowGrowCapacity(
+            screen.cursor.page_pin.node,
+            screen.cursor.page_pin.y,
+            src_page,
+            src_row,
+            to.left,
+            end,
+        );
+        screen.cursorMarkDirty();
+    }
+}
+
+/// Move `width` cells of a row from one column to another for `copyRect`.
+/// Halves of wide characters at the edges become blanks. The cells outside of
+/// the destination are left with unspecified contents.
+fn shiftRectRow(
+    page: *Page,
+    row: *Row,
+    from: size.CellCountInt,
+    to: size.CellCountInt,
+    width: size.CellCountInt,
+) void {
+    const cells = page.getCells(row);
+
+    const first = &cells[from];
+    const last = &cells[from + width - 1];
+    if (first.wide == .spacer_tail) first.wide = .narrow;
+    switch (last.wide) {
+        .narrow, .spacer_tail => {},
+
+        // The copy isn't followed by a row that the character wrapped to.
+        .spacer_head => last.wide = .narrow,
+
+        .wide => {
+            if (last.hasGrapheme()) {
+                page.clearGrapheme(last);
+                page.updateRowGraphemeFlag(row);
+            }
+            last.content = .{ .codepoint = .{ .data = 0 } };
+            last.wide = .narrow;
+        },
+    }
+
+    // The ranges can overlap, so go in the direction that doesn't overwrite
+    // cells that still have to be moved.
+    if (from < to) {
+        var i = width;
+        while (i > 0) {
+            i -= 1;
+            page.swapCells(&cells[from + i], &cells[to + i]);
+        }
+    } else if (from > to) {
+        for (0..width) |i| page.swapCells(&cells[from + i], &cells[to + i]);
+    }
+}
+
 /// Erase the line.
 pub fn eraseLine(
     self: *Terminal,
@@ -15778,6 +15914,328 @@ test "Terminal: fillRect characters" {
         ' ',
         t.screens.active.pages.getCell(.{ .active = .{} }).?.cell.codepoint(),
     );
+}
+
+test "Terminal: copyRect" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 2, .right = 3 }, 3, 4);
+
+    // The cursor and its pending wrap don't change.
+    try testing.expectEqual(5, t.screens.active.cursor.x);
+    try testing.expectEqual(3, t.screens.active.cursor.y);
+    try testing.expect(t.screens.active.cursor.pending_wrap);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nABCDEF\nzyxabc\nZYXABC", str);
+    }
+}
+
+test "Terminal: copyRect overlapping down and right" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 3, .right = 4 }, 2, 2);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nAabcdF\nzABCDu\nZzyxwU", str);
+    }
+}
+
+test "Terminal: copyRect overlapping up and left" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.copyRect(.{ .top = 2, .left = 2, .bottom = 4, .right = 5 }, 1, 1);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("BCDEef\nyxwvEF\nYXWVvu\nZYXWVU", str);
+    }
+}
+
+test "Terminal: copyRect overlapping same rows" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 1, .right = 4 }, 1, 3);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("ababcd\nABCDEF\nzyxwvu\nZYXWVU", str);
+    }
+}
+
+test "Terminal: copyRect clips to the screen" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 2, .right = 3 }, 4, 5);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nABCDEF\nzyxwvu\nZYXWab", str);
+    }
+}
+
+test "Terminal: copyRect origin mode and margins" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.modes.set(.enable_left_and_right_margin, true);
+    t.setLeftAndRightMargin(2, 3);
+    t.setTopAndBottomMargin(2, 3);
+
+    // Margins alone have no effect.
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 1, .right = 1 }, 4, 6);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nABCDEF\nzyxwvu\nZYXWVa", str);
+    }
+
+    // In origin mode both the source and destination are relative to them.
+    t.modes.set(.origin, true);
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 1, .right = 2 }, 2, 3);
+    t.copyRect(.{ .top = 1, .left = 3, .bottom = 1, .right = 3 }, 0, 0);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nADCDEF\nzyxBCu\nZYXWVa", str);
+    }
+}
+
+test "Terminal: copyRect empty source" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 3 });
+    defer t.deinit(alloc);
+
+    try t.printString("abc\nABC");
+    t.copyRect(.{ .top = 2, .bottom = 1 }, 1, 1);
+    t.copyRect(.{ .left = 3, .right = 2 }, 1, 1);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abc\nABC", str);
+    }
+}
+
+test "Terminal: copyRect wide characters" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 8 });
+    defer t.deinit(alloc);
+
+    try t.printString("a😀b😀c\nstuvwxyz");
+
+    // Whole.
+    t.copyRect(.{ .top = 1, .left = 2, .bottom = 1, .right = 4 }, 2, 1);
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a😀b😀c\n😀bvwxyz", str);
+    }
+
+    // Cut in half by both edges of the source.
+    t.copyRect(.{ .top = 1, .left = 3, .bottom = 1, .right = 5 }, 2, 6);
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a😀b😀c\n😀bvw b", str);
+    }
+
+    // Cut in half by both edges of the destination.
+    t.copyRect(.{ .top = 2, .left = 3, .bottom = 2, .right = 5 }, 1, 3);
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a bvw c\n😀bvw b", str);
+    }
+}
+
+test "Terminal: copyRect wide character at the screen edge" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 4 });
+    defer t.deinit(alloc);
+
+    try t.printString("😀ab");
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 1, .right = 2 }, 2, 4);
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("😀ab", str);
+    }
+}
+
+test "Terminal: copyRect graphemes, hyperlinks, and styles" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 12 });
+    defer t.deinit(alloc);
+
+    try t.setAttribute(.{ .bold = {} });
+    try t.screens.active.startHyperlink("http://example.com", null);
+    try t.printString("e\u{301}bc");
+    t.screens.active.endHyperlink();
+    try t.setAttribute(.{ .unset = {} });
+
+    // Overlapping, then not.
+    t.copyRect(.{ .right = 3 }, 1, 3);
+    t.copyRect(.{ .left = 3, .right = 5 }, 1, 8);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("e\u{301}be\u{301}bc  e\u{301}bc", str);
+    }
+
+    const pin = t.screens.active.pages.pin(.{ .active = .{} }).?;
+    const page = pin.node.page();
+    page.assertIntegrity();
+    const cells = pin.cells(.all);
+    for (cells[0..5]) |*cell| {
+        try testing.expect(cell.hyperlink);
+        try testing.expect(pin.style(cell).flags.bold);
+    }
+    for (cells[5..7]) |*cell| try testing.expect(cell.isZero());
+    for (cells[7..10]) |*cell| {
+        try testing.expect(cell.hyperlink);
+        try testing.expect(pin.style(cell).flags.bold);
+    }
+    try testing.expectEqual(
+        page.lookupHyperlink(&cells[0]).?,
+        page.lookupHyperlink(&cells[7]).?,
+    );
+
+    // Nothing is leaked once it's all erased.
+    t.eraseRect(.{});
+    try testing.expectEqual(0, page.styles.count());
+    try testing.expectEqual(0, page.hyperlink_set.count());
+    try testing.expectEqual(0, page.graphemeCount());
+}
+
+test "Terminal: copyRect wrapped rows" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 4 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdefgh\nij\nkl");
+    const pages = &t.screens.active.pages;
+    const row0 = pages.pin(.{ .active = .{ .y = 0 } }).?.rowAndCell().row;
+    const row1 = pages.pin(.{ .active = .{ .y = 1 } }).?.rowAndCell().row;
+    const row2 = pages.pin(.{ .active = .{ .y = 2 } }).?.rowAndCell().row;
+    const row3 = pages.pin(.{ .active = .{ .y = 3 } }).?.rowAndCell().row;
+    try testing.expect(row0.wrap);
+
+    // The wrap isn't copied, whether or not it is the full row.
+    t.copyRect(.{ .top = 1, .bottom = 2 }, 3, 1);
+    try testing.expect(!row2.wrap);
+    try testing.expect(!row3.wrap_continuation);
+
+    // Replacing the start of a line keeps the wrap, but not the end.
+    t.copyRect(.{ .top = 3, .bottom = 3, .right = 2 }, 1, 1);
+    try testing.expect(row0.wrap);
+    try testing.expect(row1.wrap_continuation);
+    t.copyRect(.{ .top = 3, .bottom = 3 }, 1, 1);
+    try testing.expect(!row0.wrap);
+    try testing.expect(!row1.wrap_continuation);
+}
+
+test "Terminal: copyRect across pages" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 10, .cols = 5 });
+    defer t.deinit(alloc);
+
+    // Fill scrollback until the active area spans two pages.
+    const pages = &t.screens.active.pages;
+    while (true) {
+        const tl = pages.getTopLeft(.active);
+        const br = pages.getBottomRight(.active).?;
+        if (tl.node != br.node) break;
+        t.carriageReturn();
+        try t.linefeed();
+    }
+
+    // Get the page boundary to the middle of the screen.
+    for (0..4) |_| {
+        t.carriageReturn();
+        try t.linefeed();
+    }
+
+    try t.setAttribute(.{ .bold = {} });
+    try t.screens.active.startHyperlink("http://example.com", null);
+    for (0..10) |y| {
+        t.setCursorPos(y + 1, 1);
+        try t.print(@intCast('0' + y));
+        try t.print(0x301);
+    }
+
+    t.copyRect(.{ .bottom = 9, .right = 1 }, 2, 3);
+    for (0..10) |y| {
+        const pin = pages.pin(.{ .active = .{ .y = @intCast(y) } }).?;
+        pin.node.page().assertIntegrity();
+        const cells = pin.cells(.all);
+        try testing.expectEqual('0' + y, cells[0].codepoint());
+        if (y == 0) {
+            try testing.expect(cells[2].isZero());
+            continue;
+        }
+        try testing.expectEqual('0' + y - 1, cells[2].codepoint());
+        try testing.expectEqualSlices(u21, &.{0x301}, pin.grapheme(&cells[2]).?);
+        try testing.expect(cells[2].hyperlink);
+        try testing.expect(pin.style(&cells[2]).flags.bold);
+    }
+}
+
+test "Terminal: copyRect grows the page" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 24, .cols = 80 });
+    defer t.deinit(alloc);
+
+    // Fill rows with graphemes until they use more than half of what the
+    // page has room for, so that a second copy of them can't fit.
+    const pages = &t.screens.active.pages;
+    var height: u16 = 0;
+    while (true) {
+        height += 1;
+        try testing.expect(height <= 12);
+        t.setCursorPos(height, 1);
+        for (0..80) |_| {
+            try t.print('e');
+            for (0..8) |i| try t.print(@intCast(0x301 + i));
+        }
+
+        const usage = pages.pages.last.?.page().usage().grapheme_bytes;
+        if (usage.used * 2 > usage.capacity) break;
+    }
+
+    const cap = pages.pages.last.?.capacity().grapheme_bytes;
+    t.copyRect(.{ .bottom = height }, height + 1, 1);
+    try testing.expect(pages.pages.last.?.capacity().grapheme_bytes > cap);
+
+    for (0..height * 2) |y| {
+        const pin = pages.pin(.{ .active = .{ .y = @intCast(y) } }).?;
+        for (pin.cells(.all)) |*cell| {
+            try testing.expectEqual(8, pin.grapheme(cell).?.len);
+        }
+    }
+    t.screens.active.assertIntegrity();
 }
 
 test "Terminal: insertColumns" {

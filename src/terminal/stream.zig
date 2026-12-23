@@ -148,6 +148,7 @@ pub const Action = union(Key) {
     erase_rect: Rect,
     selective_erase_rect: Rect,
     fill_rect: FillRect,
+    copy_rect: CopyRect,
 
     pub const Key = lib.Enum(
         lib.target,
@@ -265,6 +266,7 @@ pub const Action = union(Key) {
             "erase_rect",
             "selective_erase_rect",
             "fill_rect",
+            "copy_rect",
         },
     );
 
@@ -463,6 +465,15 @@ pub const Action = union(Key) {
         /// character set translation.
         char: u16,
         rect: Rect,
+    };
+
+    /// A request to copy a rectangle (DECCRA). The destination is where the
+    /// top-left of the source goes. Like the coordinates of the source it is
+    /// 1-based, and zero means the parameter was omitted.
+    pub const CopyRect = extern struct {
+        src: Rect,
+        dst_top: u16,
+        dst_left: u16,
     };
 
     pub const XtChecksumExtension = struct {
@@ -2985,6 +2996,32 @@ pub fn Stream(comptime H: type) type {
                     self.handler.vt(.active_status_display, display);
                 },
 
+                // DECCRA - Copy Rectangular Area
+                'v' => switch (input.intermediates.len) {
+                    1 => switch (input.intermediates[0]) {
+                        '$' => {
+                            if (input.params.len > 8) {
+                                log.warn("invalid DECCRA command: {f}", .{input});
+                                return;
+                            }
+
+                            // The page numbers (the fifth and eighth
+                            // parameters) are ignored.
+                            var params: [8]u16 = @splat(0);
+                            @memcpy(params[0..input.params.len], input.params);
+                            self.handler.vt(.copy_rect, .{
+                                .src = rectParams(params[0..4]),
+                                .dst_top = params[5],
+                                .dst_left = params[6],
+                            });
+                        },
+
+                        else => log.warn("unimplemented CSI action: {f}", .{input}),
+                    },
+
+                    else => log.warn("unimplemented CSI action: {f}", .{input}),
+                },
+
                 // DECFRA - Fill Rectangular Area
                 'x' => switch (input.intermediates.len) {
                     1 => switch (input.intermediates[0]) {
@@ -4364,6 +4401,44 @@ test "stream: DECRQCRA dispatch" {
         } else {
             try testing.expectEqual(0, s.handler.calls);
         }
+    }
+}
+
+test "stream: DECCRA dispatch" {
+    const H = struct {
+        req: ?Action.CopyRect = null,
+
+        pub fn vt(self: *@This(), comptime action: Action.Tag, value: Action.Value(action)) void {
+            switch (action) {
+                .copy_rect => self.req = value,
+                else => {},
+            }
+        }
+    };
+
+    const rect: Rect = .{ .top = 1, .left = 2, .bottom = 3, .right = 4 };
+    const cases = [_]struct { input: []const u8, req: ?Action.CopyRect }{
+        .{
+            .input = "\x1b[1;2;3;4;5;6;7;8$v",
+            .req = .{ .src = rect, .dst_top = 6, .dst_left = 7 },
+        },
+        .{
+            .input = "\x1b[1;2;3;4$v",
+            .req = .{ .src = rect, .dst_top = 0, .dst_left = 0 },
+        },
+        .{
+            .input = "\x1b[$v",
+            .req = .{ .src = .{}, .dst_top = 0, .dst_left = 0 },
+        },
+        .{ .input = "\x1b[1;2;3;4;5;6;7;8;9$v", .req = null },
+        .{ .input = "\x1b[1;2;3;4;5;6;7;8v", .req = null },
+        .{ .input = "\x1b[1;2;3;4;5;6;7;8*v", .req = null },
+    };
+
+    for (cases) |case| {
+        var s: Stream(H) = .init(.{ .handler = .{} });
+        s.nextSlice(case.input);
+        try testing.expectEqual(case.req, s.handler.req);
     }
 }
 

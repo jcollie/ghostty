@@ -1,5 +1,5 @@
 //! The rectangular area addressed by the VT420 rectangle sequences
-//! (DECERA, DECSERA, DECFRA, DECRQCRA).
+//! (DECCRA, DECERA, DECSERA, DECFRA, DECRQCRA).
 const std = @import("std");
 const testing = std.testing;
 const size = @import("size.zig");
