@@ -11,6 +11,7 @@ const ansi = @import("ansi.zig");
 const charsets = @import("charsets.zig");
 const device_attributes = @import("device_attributes.zig");
 const xt_checksum = @import("xt_checksum.zig");
+const Rect = @import("rect.zig").Rect;
 const device_status = @import("device_status.zig");
 const csi = @import("csi.zig");
 const kitty = @import("kitty.zig");
@@ -144,6 +145,9 @@ pub const Action = union(Key) {
     insert_columns: usize,
     delete_columns: usize,
     program_resume: ProgramResume,
+    erase_rect: Rect,
+    selective_erase_rect: Rect,
+    fill_rect: FillRect,
 
     pub const Key = lib.Enum(
         lib.target,
@@ -258,6 +262,9 @@ pub const Action = union(Key) {
             "insert_columns",
             "delete_columns",
             "program_resume",
+            "erase_rect",
+            "selective_erase_rect",
+            "fill_rect",
         },
     );
 
@@ -448,6 +455,14 @@ pub const Action = union(Key) {
     pub const ResizeWindow = extern struct {
         rows: u16,
         columns: u16,
+    };
+
+    /// A request to fill a rectangle with a character (DECFRA).
+    pub const FillRect = extern struct {
+        /// The character as given in the sequence, before validation and
+        /// character set translation.
+        char: u16,
+        rect: Rect,
     };
 
     pub const XtChecksumExtension = struct {
@@ -2970,6 +2985,64 @@ pub fn Stream(comptime H: type) type {
                     self.handler.vt(.active_status_display, display);
                 },
 
+                // DECFRA - Fill Rectangular Area
+                'x' => switch (input.intermediates.len) {
+                    1 => switch (input.intermediates[0]) {
+                        '$' => {
+                            // The fill character has no default.
+                            if (input.params.len < 1 or input.params.len > 5) {
+                                log.warn("invalid DECFRA command: {f}", .{input});
+                                return;
+                            }
+
+                            self.handler.vt(.fill_rect, .{
+                                .char = input.params[0],
+                                .rect = rectParams(input.params[1..]),
+                            });
+                        },
+
+                        else => log.warn("unimplemented CSI action: {f}", .{input}),
+                    },
+
+                    else => log.warn("unimplemented CSI action: {f}", .{input}),
+                },
+
+                // DECERA - Erase Rectangular Area
+                'z' => switch (input.intermediates.len) {
+                    1 => switch (input.intermediates[0]) {
+                        '$' => {
+                            if (input.params.len > 4) {
+                                log.warn("invalid DECERA command: {f}", .{input});
+                                return;
+                            }
+
+                            self.handler.vt(.erase_rect, rectParams(input.params));
+                        },
+
+                        else => log.warn("unimplemented CSI action: {f}", .{input}),
+                    },
+
+                    else => log.warn("unimplemented CSI action: {f}", .{input}),
+                },
+
+                // DECSERA - Selective Erase Rectangular Area
+                '{' => switch (input.intermediates.len) {
+                    1 => switch (input.intermediates[0]) {
+                        '$' => {
+                            if (input.params.len > 4) {
+                                log.warn("invalid DECSERA command: {f}", .{input});
+                                return;
+                            }
+
+                            self.handler.vt(.selective_erase_rect, rectParams(input.params));
+                        },
+
+                        else => log.warn("unimplemented CSI action: {f}", .{input}),
+                    },
+
+                    else => log.warn("unimplemented CSI action: {f}", .{input}),
+                },
+
                 // DECDC - Delete Column
                 '~' => switch (input.intermediates.len) {
                     1 => switch (input.intermediates[0]) {
@@ -2991,6 +3064,13 @@ pub fn Stream(comptime H: type) type {
 
                 else => log.warn("unimplemented CSI action: {f}", .{input}),
             }
+        }
+
+        /// The rectangle given by up to four `Pt ; Pl ; Pb ; Pr` parameters.
+        fn rectParams(params: []const u16) Rect {
+            var v: [4]u16 = @splat(0);
+            @memcpy(v[0..params.len], params);
+            return .{ .top = v[0], .left = v[1], .bottom = v[2], .right = v[3] };
         }
 
         inline fn oscDispatch(self: *Self, cmd: osc.Command) void {
@@ -4284,6 +4364,53 @@ test "stream: DECRQCRA dispatch" {
         } else {
             try testing.expectEqual(0, s.handler.calls);
         }
+    }
+}
+
+test "stream: DECERA, DECSERA, and DECFRA dispatch" {
+    const Call = union(enum) {
+        erase: Rect,
+        selective: Rect,
+        fill: Action.FillRect,
+    };
+    const H = struct {
+        call: ?Call = null,
+
+        pub fn vt(self: *@This(), comptime action: Action.Tag, value: Action.Value(action)) void {
+            switch (action) {
+                .erase_rect => self.call = .{ .erase = value },
+                .selective_erase_rect => self.call = .{ .selective = value },
+                .fill_rect => self.call = .{ .fill = value },
+                else => {},
+            }
+        }
+    };
+
+    const rect: Rect = .{ .top = 1, .left = 2, .bottom = 3, .right = 4 };
+    const cases = [_]struct { input: []const u8, call: ?Call }{
+        .{ .input = "\x1b[1;2;3;4$z", .call = .{ .erase = rect } },
+        .{ .input = "\x1b[$z", .call = .{ .erase = .{} } },
+        .{ .input = "\x1b[;2$z", .call = .{ .erase = .{ .left = 2 } } },
+        .{ .input = "\x1b[1;2;3;4;5$z", .call = null },
+        .{ .input = "\x1b[1;2;3;4z", .call = null },
+        .{ .input = "\x1b[1;2;3;4*z", .call = null },
+
+        .{ .input = "\x1b[1;2;3;4${", .call = .{ .selective = rect } },
+        .{ .input = "\x1b[${", .call = .{ .selective = .{} } },
+        .{ .input = "\x1b[1;2;3;4;5${", .call = null },
+        .{ .input = "\x1b[1;2;3;4{", .call = null },
+
+        .{ .input = "\x1b[37;1;2;3;4$x", .call = .{ .fill = .{ .char = 37, .rect = rect } } },
+        .{ .input = "\x1b[37$x", .call = .{ .fill = .{ .char = 37, .rect = .{} } } },
+        .{ .input = "\x1b[$x", .call = null },
+        .{ .input = "\x1b[37;1;2;3;4;5$x", .call = null },
+        .{ .input = "\x1b[37;1;2;3;4x", .call = null },
+    };
+
+    for (cases) |case| {
+        var s: Stream(H) = .init(.{ .handler = .{} });
+        s.nextSlice(case.input);
+        try testing.expectEqual(case.call, s.handler.call);
     }
 }
 

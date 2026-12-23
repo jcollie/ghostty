@@ -10,6 +10,7 @@
 const std = @import("std");
 const testing = std.testing;
 const PageList = @import("PageList.zig");
+const Rect = @import("rect.zig").Rect;
 const Screen = @import("Screen.zig");
 const Selection = @import("Selection.zig");
 const Terminal = @import("Terminal.zig");
@@ -75,26 +76,18 @@ pub const Request = extern struct {
         pages: *const PageList,
         origin: ?Terminal.ScrollingRegion,
     ) ?Selection {
-        const rows = pages.rows;
-        const cols = pages.cols;
-        if (rows == 0 or cols == 0) return null;
-        const top_margin: u16 = if (origin) |o| o.top else 0;
-        const left_margin: u16 = if (origin) |o| o.left else 0;
-        const top = limit(self.top, 1, top_margin, rows);
-        const left = limit(self.left, 1, left_margin, cols);
-        const bottom = limit(self.bottom, rows, top_margin, rows);
-        const right = limit(self.right, cols, left_margin, cols);
-        if (top > bottom or left > right) return null;
+        const area: Rect = .{
+            .top = self.top,
+            .left = self.left,
+            .bottom = self.bottom,
+            .right = self.right,
+        };
+        const r = area.resolve(pages.rows, pages.cols, origin) orelse return null;
         return .init(
-            pages.pin(.{ .active = .{ .x = left - 1, .y = top - 1 } }) orelse return null,
-            pages.pin(.{ .active = .{ .x = right - 1, .y = bottom - 1 } }) orelse return null,
+            pages.pin(.{ .active = .{ .x = r.left, .y = r.top } }) orelse return null,
+            pages.pin(.{ .active = .{ .x = r.right, .y = r.bottom } }) orelse return null,
             true,
         );
-    }
-
-    fn limit(v: u16, default: u16, margin: u16, max: u16) u16 {
-        const n = if (v == 0) default else v;
-        return std.math.clamp(n +| margin, 1, max);
     }
 };
 

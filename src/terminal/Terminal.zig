@@ -18,6 +18,7 @@ const ansi = @import("ansi.zig");
 const modespkg = @import("modes.zig");
 const charsets = @import("charsets.zig");
 const xt_checksum = @import("xt_checksum.zig");
+const Rect = @import("rect.zig").Rect;
 const csi = @import("csi.zig");
 const hyperlink = @import("hyperlink.zig");
 const glyph = @import("apc/glyph.zig");
@@ -2285,26 +2286,28 @@ fn printCell(
     wide: Cell.Wide,
     set: charsets.Charset,
 ) void {
-    const c: u21 = c: {
-        // TODO: non-utf8 handling, gr
-
-        // UTF-8 or ASCII is used as-is
-        if (set == .utf8 or set == .ascii) {
-            @branchHint(.likely);
-            break :c unmapped_c;
-        }
-
-        // The tables only cover 0x00-0xFF. Like xterm, which never remaps a
-        // character above 255 in UTF-8 mode, we print anything above as is,
-        // which also keeps it at the width it was measured with.
-        if (unmapped_c > std.math.maxInt(u8)) break :c unmapped_c;
-
-        // Get our lookup table and map it
-        const table = charsets.table(set);
-        break :c @intCast(table[@intCast(unmapped_c)]);
-    };
-
+    const c = mapCharset(unmapped_c, set);
     @call(.always_inline, writeCell, .{ self, c, wide });
+}
+
+/// Translate a character through a character set.
+inline fn mapCharset(c: u21, set: charsets.Charset) u21 {
+    // TODO: non-utf8 handling, gr
+
+    // UTF-8 or ASCII is used as-is
+    if (set == .utf8 or set == .ascii) {
+        @branchHint(.likely);
+        return c;
+    }
+
+    // The tables only cover 0x00-0xFF. Like xterm, which never remaps a
+    // character above 255 in UTF-8 mode, we print anything above as is,
+    // which also keeps it at the width it was measured with.
+    if (c > std.math.maxInt(u8)) return c;
+
+    // Get our lookup table and map it
+    const table = charsets.table(set);
+    return @intCast(table[@intCast(c)]);
 }
 
 /// Writes c into the cell under the cursor as it is, without a charset.
@@ -4427,6 +4430,146 @@ pub fn eraseChars(self: *Terminal, count_req: usize) void {
         self.screens.active.cursor.page_row,
         cells[0..count],
     );
+}
+
+/// DECERA - Erase Rectangular Area. Erased cells take the current
+/// background color, as with the other erase functions. Protected cells
+/// are erased too.
+///
+/// The margins don't limit the rectangle, but in origin mode it is
+/// relative to them. The cursor and its pending wrap state don't change.
+pub fn eraseRect(self: *Terminal, rect: Rect) void {
+    self.modifyRect(rect, .erase);
+}
+
+/// DECSERA - Selective Erase Rectangular Area. This is `eraseRect` except
+/// that cells protected with DECSCA are kept. As in xterm, ISO protection
+/// (SPA) is not respected.
+pub fn selectiveEraseRect(self: *Terminal, rect: Rect) void {
+    // Cells only record that they're protected, so how they were protected
+    // has to come from the most recent protection mode.
+    self.modifyRect(rect, if (self.screens.active.protected_mode == .iso)
+        .erase
+    else
+        .selective_erase);
+}
+
+/// DECFRA - Fill Rectangular Area. Every cell in the rectangle, protected
+/// or not, is replaced with a character that has the cursor's current style
+/// and protection. The character goes through the current character set, the
+/// same as if it was printed. See `eraseRect` for how the rectangle is
+/// interpreted.
+///
+/// DEC only allows printable Latin-1 characters. Like xterm we extend this
+/// to other Unicode characters, but only narrow ones since a wide character
+/// can't fill an arbitrary rectangle. Anything else is ignored.
+pub fn fillRect(self: *Terminal, char: u16, rect: Rect) void {
+    // Same as print: we don't draw to the status line.
+    if (self.status_display != .main) return;
+
+    // Zero is an omitted parameter. xterm fills with spaces.
+    const c: u21 = if (char == 0) ' ' else char;
+    switch (c) {
+        ' '...'~', 0xA0...0xFF => {},
+        0...0x1F, 0x7F...0x9F => return,
+        else => {
+            if (!std.unicode.utf8ValidCodepoint(c)) return;
+            if (unicode.table.get(c).width != 1) return;
+        },
+    }
+
+    const charset = &self.screens.active.charset;
+    self.modifyRect(rect, .{
+        .fill = mapCharset(c, charset.charsets.get(charset.gl)),
+    });
+}
+
+const RectOp = union(enum) {
+    erase,
+    selective_erase,
+    fill: u21,
+};
+
+/// The shared implementation of the rectangle functions.
+fn modifyRect(self: *Terminal, rect: Rect, op: RectOp) void {
+    const area = rect.resolve(
+        self.rows,
+        self.cols,
+        if (self.modes.get(.origin)) self.scrolling_region else null,
+    ) orelse return;
+
+    const screen = self.screens.active;
+    defer screen.assertIntegrity();
+
+    // We visit each row with the cursor because that keeps its style valid
+    // for the page that the row is in, and because the cell boundary helpers
+    // only work on the cursor row.
+    const old_x = screen.cursor.x;
+    const old_y = screen.cursor.y;
+    const old_pending_wrap = screen.cursor.pending_wrap;
+    defer {
+        screen.cursorAbsolute(old_x, old_y);
+        screen.cursor.pending_wrap = old_pending_wrap;
+    }
+
+    const selective = op == .selective_erase;
+    const left = area.left;
+    const end = area.right + 1;
+
+    var y = area.top;
+    while (y <= area.bottom) : (y += 1) {
+        screen.cursorAbsolute(left, y);
+        const page = screen.cursor.page_pin.node.page();
+        const row = screen.cursor.page_row;
+        const cells = page.getCells(row);
+
+        // A wide character that is only half inside of the rectangle is
+        // erased as a whole, unless it's protected and so isn't erased.
+        if (!selective or !cells[left].protected) {
+            screen.splitCellBoundary(left);
+        }
+        if (!selective or !cells[end - 1].protected) {
+            screen.splitCellBoundary(end);
+
+            // The end of the line is gone, so it no longer continues on
+            // the next row.
+            if (end == self.cols) screen.cursorResetWrap();
+        }
+
+        switch (op) {
+            .erase => screen.clearCells(page, row, cells[left..end]),
+            .selective_erase => screen.clearUnprotectedCells(
+                page,
+                row,
+                cells[left..end],
+            ),
+            .fill => |c| {
+                // Clearing first releases the styles, graphemes, and
+                // hyperlinks of the old cells.
+                screen.clearCells(page, row, cells[left..end]);
+
+                row.markWritten();
+                @memset(cells[left..end], .{
+                    .content_tag = .codepoint,
+                    .content = .{ .codepoint = .{ .data = c } },
+                    .style_id = screen.cursor.style_id,
+                    .protected = screen.cursor.protected,
+                    .semantic_content = screen.cursor.semantic_content,
+                });
+
+                if (screen.cursor.style_id != style.default_id) {
+                    page.styles.useMultiple(
+                        page.memory,
+                        screen.cursor.style_id,
+                        @intCast(end - left),
+                    );
+                    row.styled = true;
+                }
+            },
+        }
+
+        screen.cursorMarkDirty();
+    }
 }
 
 /// Erase the line.
@@ -15282,6 +15425,359 @@ test "Terminal: deleteChars wide char across right margin" {
         defer testing.allocator.free(str);
         try testing.expectEqualStrings("13456", str);
     }
+}
+
+test "Terminal: eraseRect" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.eraseRect(.{ .top = 2, .left = 2, .bottom = 3, .right = 4 });
+
+    // The cursor and its pending wrap don't change.
+    try testing.expectEqual(5, t.screens.active.cursor.x);
+    try testing.expectEqual(3, t.screens.active.cursor.y);
+    try testing.expect(t.screens.active.cursor.pending_wrap);
+
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nA   EF\nz   vu\nZYXWVU", str);
+    }
+}
+
+test "Terminal: eraseRect ignores margins" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.modes.set(.enable_left_and_right_margin, true);
+    t.setLeftAndRightMargin(3, 3);
+    t.setTopAndBottomMargin(3, 4);
+    t.eraseRect(.{ .top = 2, .left = 2, .bottom = 3, .right = 4 });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nA   EF\nz   vu\nZYXWVU", str);
+    }
+}
+
+test "Terminal: eraseRect origin mode" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.modes.set(.enable_left_and_right_margin, true);
+    t.setLeftAndRightMargin(2, 3);
+    t.setTopAndBottomMargin(2, 3);
+    t.modes.set(.origin, true);
+    t.eraseRect(.{ .top = 1, .left = 1, .bottom = 2, .right = 3 });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nA   EF\nz   vu\nZYXWVU", str);
+    }
+}
+
+test "Terminal: eraseRect empty rectangle" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 3 });
+    defer t.deinit(alloc);
+
+    try t.printString("abc\nABC");
+    t.eraseRect(.{ .top = 2, .bottom = 1 });
+    t.eraseRect(.{ .left = 3, .right = 2 });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abc\nABC", str);
+    }
+}
+
+test "Terminal: eraseRect background and protection" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 4 });
+    defer t.deinit(alloc);
+
+    t.setProtectedMode(.iso);
+    try t.printString("abcd");
+    try t.setAttribute(.{ .direct_color_bg = .{ .r = 0xFF, .g = 0, .b = 0 } });
+    t.eraseRect(.{ .top = 1, .left = 2, .bottom = 1, .right = 3 });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a  d", str);
+    }
+    for (1..3) |x| {
+        const cell = t.screens.active.pages.getCell(.{ .active = .{
+            .x = @intCast(x),
+            .y = 0,
+        } }).?.cell;
+        try testing.expectEqual(Cell.RGB{ .r = 0xFF, .g = 0, .b = 0 }, cell.content.color_rgb);
+    }
+}
+
+test "Terminal: eraseRect splits wide characters" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 8 });
+    defer t.deinit(alloc);
+
+    try t.printString("a😀b😀c\na😀b😀c");
+    t.eraseRect(.{ .top = 1, .left = 3, .bottom = 2, .right = 5 });
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a     c\na     c", str);
+    }
+}
+
+test "Terminal: eraseRect wrapped rows" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 3, .cols = 4 });
+    defer t.deinit(alloc);
+
+    // The wide character doesn't fit, so row 1 ends with a spacer head.
+    try t.printString("abc😀d");
+
+    // Not touching the end of the row keeps the wrap.
+    t.eraseRect(.{ .top = 1, .left = 1, .bottom = 1, .right = 2 });
+    const pin = t.screens.active.pages.pin(.{ .active = .{} }).?;
+    try testing.expect(pin.rowAndCell().row.wrap);
+    try testing.expectEqual(.spacer_head, pin.cells(.all)[3].wide);
+
+    // Erasing the wide character removes its spacer head.
+    t.eraseRect(.{ .top = 2, .left = 2, .bottom = 2, .right = 2 });
+    try testing.expectEqual(.narrow, pin.cells(.all)[3].wide);
+
+    // Erasing the end of the row ends the wrap.
+    t.eraseRect(.{ .top = 1, .left = 4, .bottom = 1, .right = 4 });
+    try testing.expect(!pin.rowAndCell().row.wrap);
+    try testing.expect(!pin.down(1).?.rowAndCell().row.wrap_continuation);
+}
+
+test "Terminal: selectiveEraseRect keeps DEC protected cells" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("ab");
+    t.setProtectedMode(.dec);
+    try t.printString("cd");
+    t.setProtectedMode(.off);
+    try t.printString("ef");
+    t.selectiveEraseRect(.{ .left = 2, .right = 5 });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a cd f", str);
+    }
+}
+
+test "Terminal: selectiveEraseRect ignores ISO protection" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 3 });
+    defer t.deinit(alloc);
+
+    t.setProtectedMode(.iso);
+    try t.printString("abc");
+    t.setProtectedMode(.off);
+    t.selectiveEraseRect(.{ .right = 2 });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("  c", str);
+    }
+}
+
+test "Terminal: selectiveEraseRect protected wide characters" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 8 });
+    defer t.deinit(alloc);
+
+    // Neither protected wide character is erased, even though the edges of
+    // the rectangle go through them.
+    t.setProtectedMode(.dec);
+    try t.printString("😀");
+    t.setProtectedMode(.off);
+    try t.printString("ab");
+    t.setProtectedMode(.dec);
+    try t.printString("😀");
+    t.selectiveEraseRect(.{ .left = 2, .right = 5 });
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("😀  😀", str);
+    }
+
+    // Unprotected ones are erased whole.
+    t.setProtectedMode(.off);
+    t.setCursorPos(1, 1);
+    try t.printString("😀ab😀");
+    t.selectiveEraseRect(.{ .left = 2, .right = 5 });
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("", str);
+    }
+}
+
+test "Terminal: fillRect" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.fillRect('%', .{ .top = 2, .left = 2, .bottom = 3, .right = 4 });
+    try testing.expectEqual(5, t.screens.active.cursor.x);
+    try testing.expectEqual(3, t.screens.active.cursor.y);
+    try testing.expect(t.screens.active.cursor.pending_wrap);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nA%%%EF\nz%%%vu\nZYXWVU", str);
+    }
+}
+
+test "Terminal: fillRect style and protection" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 4 });
+    defer t.deinit(alloc);
+
+    try t.setAttribute(.{ .bold = {} });
+    t.setProtectedMode(.dec);
+    t.fillRect('x', .{ .right = 2 });
+    try t.setAttribute(.{ .unset = {} });
+
+    const pin = t.screens.active.pages.pin(.{ .active = .{ .y = 1 } }).?;
+    const cells = pin.cells(.all);
+    try testing.expect(pin.style(&cells[1]).flags.bold);
+    try testing.expect(cells[1].protected);
+    try testing.expect(!pin.style(&cells[2]).flags.bold);
+    try testing.expect(!cells[2].protected);
+
+    // Overwriting releases the style.
+    t.fillRect(' ', .{});
+    const page = pin.node.page();
+    page.assertIntegrity();
+    try testing.expectEqual(0, page.styles.count());
+}
+
+test "Terminal: fillRect across pages" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 10, .cols = 5 });
+    defer t.deinit(alloc);
+
+    // Fill scrollback until the active area spans two pages, with the
+    // cursor on the last.
+    const pages = &t.screens.active.pages;
+    while (true) {
+        const tl = pages.getTopLeft(.active);
+        const br = pages.getBottomRight(.active).?;
+        if (tl.node != br.node) break;
+        t.carriageReturn();
+        try t.linefeed();
+    }
+
+    try t.setAttribute(.{ .bold = {} });
+    t.fillRect('x', .{});
+
+    var it = pages.rowIterator(.right_down, .{ .active = .{} }, null);
+    var rows: usize = 0;
+    while (it.next()) |pin| : (rows += 1) {
+        for (pin.cells(.all)) |*cell| {
+            try testing.expectEqual('x', cell.codepoint());
+            try testing.expect(pin.style(cell).flags.bold);
+        }
+        pin.node.page().assertIntegrity();
+    }
+    try testing.expectEqual(10, rows);
+}
+
+test "Terminal: fillRect splits wide characters" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 8 });
+    defer t.deinit(alloc);
+
+    try t.printString("a😀b😀c");
+    t.fillRect('x', .{ .left = 3, .right = 5 });
+    t.screens.active.cursor.page_pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a xxx c", str);
+    }
+}
+
+test "Terminal: fillRect replaces graphemes and hyperlinks" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 4 });
+    defer t.deinit(alloc);
+
+    try t.screens.active.startHyperlink("http://example.com", null);
+    try t.printString("e\u{301}bc");
+    t.fillRect('x', .{});
+
+    const pin = t.screens.active.pages.pin(.{ .active = .{} }).?;
+    try testing.expect(!pin.rowAndCell().row.grapheme);
+    try testing.expect(!pin.rowAndCell().row.hyperlink);
+    pin.node.page().assertIntegrity();
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("xxxx", str);
+    }
+}
+
+test "Terminal: fillRect character set" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 2 });
+    defer t.deinit(alloc);
+
+    t.configureCharset(.G0, .dec_special);
+    t.fillRect('q', .{});
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("──", str);
+    }
+}
+
+test "Terminal: fillRect characters" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 2 });
+    defer t.deinit(alloc);
+
+    // Unprintable, zero width, wide, and surrogate characters are ignored.
+    try t.printString("ab");
+    for ([_]u16{ 1, 0x1F, 0x7F, 0x9F, 0x301, 0x4E00, 0xD800 }) |c| {
+        t.fillRect(c, .{});
+        {
+            const str = try t.plainString(alloc);
+            defer alloc.free(str);
+            try testing.expectEqualStrings("ab", str);
+        }
+    }
+
+    t.fillRect(0xE9, .{ .right = 1 });
+    t.fillRect(0x2500, .{ .left = 2 });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("é─", str);
+    }
+
+    // An omitted character is a space.
+    t.fillRect(0, .{});
+    try testing.expectEqual(
+        ' ',
+        t.screens.active.pages.getCell(.{ .active = .{} }).?.cell.codepoint(),
+    );
 }
 
 test "Terminal: insertColumns" {
