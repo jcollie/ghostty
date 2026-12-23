@@ -24,11 +24,11 @@ pub const Rect = extern struct {
     };
 
     /// Resolve the rectangle against a screen of the given size. If
-    /// `origin` is set (DECOM), coordinates are relative to its top-left,
-    /// as in xterm. The margins do not otherwise limit the rectangle.
-    /// Omitted coordinates default to the edges of the screen, and
-    /// coordinates are clamped to it. Returns null if the rectangle is
-    /// empty.
+    /// `origin` is set (DECOM), coordinates are relative to its top-left
+    /// and the rectangle is limited to it, as in xterm. Otherwise the
+    /// margins have no effect. Omitted coordinates default to the edges of
+    /// the screen or `origin`, and coordinates are clamped to them. Returns
+    /// null if the rectangle is empty.
     pub fn resolve(
         self: Rect,
         rows: size.CellCountInt,
@@ -36,24 +36,25 @@ pub const Rect = extern struct {
         origin: ?Terminal.ScrollingRegion,
     ) ?Resolved {
         if (rows == 0 or cols == 0) return null;
-        const top_margin: u16 = if (origin) |o| o.top else 0;
-        const left_margin: u16 = if (origin) |o| o.left else 0;
-        const top = limit(self.top, 1, top_margin, rows);
-        const left = limit(self.left, 1, left_margin, cols);
-        const bottom = limit(self.bottom, rows, top_margin, rows);
-        const right = limit(self.right, cols, left_margin, cols);
-        if (top > bottom or left > right) return null;
-        return .{
-            .top = top - 1,
-            .left = left - 1,
-            .bottom = bottom - 1,
-            .right = right - 1,
+        const area: Terminal.ScrollingRegion = origin orelse .{
+            .top = 0,
+            .bottom = rows - 1,
+            .left = 0,
+            .right = cols - 1,
         };
+        const top = limit(self.top, 1, area.top, area.bottom);
+        const left = limit(self.left, 1, area.left, area.right);
+        const bottom = limit(self.bottom, rows, area.top, area.bottom);
+        const right = limit(self.right, cols, area.left, area.right);
+        if (top > bottom or left > right) return null;
+        return .{ .top = top, .left = left, .bottom = bottom, .right = right };
     }
 
-    fn limit(v: u16, default: u16, margin: u16, max: u16) u16 {
+    /// Turn a 1-based coordinate relative to `min` into a 0-based one that
+    /// is at most `max`.
+    fn limit(v: u16, default: u16, min: u16, max: u16) u16 {
         const n = if (v == 0) default else v;
-        return std.math.clamp(n +| margin, 1, max);
+        return @min((n - 1) +| min, max);
     }
 };
 
@@ -298,12 +299,21 @@ test "Rect: resolve" {
         // Empty.
         .{ .rect = .{ .top = 3, .bottom = 2 }, .expected = null },
         .{ .rect = .{ .left = 3, .right = 2 }, .expected = null },
-        // Origin mode offsets the rectangle but doesn't limit it to the
-        // margins.
+        // Origin mode offsets the rectangle and limits it to the margins.
         .{
             .rect = .{},
             .origin = region,
-            .expected = .{ .top = 1, .left = 2, .bottom = 4, .right = 9 },
+            .expected = .{ .top = 1, .left = 2, .bottom = 3, .right = 8 },
+        },
+        .{
+            .rect = .{ .top = 2, .left = 2, .bottom = 4, .right = 8 },
+            .origin = region,
+            .expected = .{ .top = 2, .left = 3, .bottom = 3, .right = 8 },
+        },
+        .{
+            .rect = .{ .top = 65535, .left = 65535, .bottom = 65535, .right = 65535 },
+            .origin = region,
+            .expected = .{ .top = 3, .left = 8, .bottom = 3, .right = 8 },
         },
         .{
             .rect = .{ .top = 1, .left = 1, .bottom = 1, .right = 1 },

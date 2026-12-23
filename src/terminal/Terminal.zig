@@ -4441,8 +4441,8 @@ pub fn eraseChars(self: *Terminal, count_req: usize) void {
 /// background color, as with the other erase functions. Protected cells
 /// are erased too.
 ///
-/// The margins don't limit the rectangle, but in origin mode it is
-/// relative to them. The cursor and its pending wrap state don't change.
+/// In origin mode the rectangle is relative to the margins and limited to
+/// them. Otherwise they have no effect. The cursor and its pending wrap state don't change.
 pub fn eraseRect(self: *Terminal, rect: Rect) void {
     self.modifyRect(rect, .erase);
 }
@@ -4579,7 +4579,8 @@ fn modifyRect(self: *Terminal, rect: Rect, op: RectOp) void {
 
 /// DECCRA - Copy Rectangular Area. Everything about the cells is copied:
 /// text, style, protection, and hyperlinks. The source and destination may
-/// overlap. What doesn't fit on the screen at the destination is cut off.
+/// overlap. What doesn't fit on the screen at the destination, or within the
+/// margins in origin mode, is cut off.
 ///
 /// `dst_top` and `dst_left` are where the top-left of the source goes. They
 /// are given like the coordinates of `src`, which is interpreted as in
@@ -15776,11 +15777,13 @@ test "Terminal: eraseRect origin mode" {
     t.setLeftAndRightMargin(2, 3);
     t.setTopAndBottomMargin(2, 3);
     t.modes.set(.origin, true);
+
+    // What is outside of the margins is cut off.
     t.eraseRect(.{ .top = 1, .left = 1, .bottom = 2, .right = 3 });
     {
         const str = try t.plainString(alloc);
         defer alloc.free(str);
-        try testing.expectEqualStrings("abcdef\nA   EF\nz   vu\nZYXWVU", str);
+        try testing.expectEqualStrings("abcdef\nA  DEF\nz  wvu\nZYXWVU", str);
     }
 }
 
@@ -16175,14 +16178,15 @@ test "Terminal: copyRect origin mode and margins" {
         try testing.expectEqualStrings("abcdef\nABCDEF\nzyxwvu\nZYXWVa", str);
     }
 
-    // In origin mode both the source and destination are relative to them.
+    // In origin mode both the source and destination are relative to
+    // them, and what is outside of them is cut off.
     t.modes.set(.origin, true);
-    t.copyRect(.{ .top = 1, .left = 1, .bottom = 1, .right = 2 }, 2, 3);
+    t.copyRect(.{ .top = 1, .left = 1, .bottom = 1, .right = 2 }, 2, 2);
     t.copyRect(.{ .top = 1, .left = 3, .bottom = 1, .right = 3 }, 0, 0);
     {
         const str = try t.plainString(alloc);
         defer alloc.free(str);
-        try testing.expectEqualStrings("abcdef\nADCDEF\nzyxBCu\nZYXWVa", str);
+        try testing.expectEqualStrings("abcdef\nACCDEF\nzyBwvu\nZYXWVa", str);
     }
 }
 

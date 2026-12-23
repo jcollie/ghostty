@@ -69,7 +69,8 @@ pub const Request = extern struct {
 
     /// Resolve the request to a rectangle selection of the active area.
     /// If `origin` is set (DECOM), coordinates are relative to its
-    /// top-left, as in xterm. Coordinates are clamped to the screen.
+    /// top-left and limited to it, as in xterm. Otherwise they are clamped
+    /// to the screen.
     /// Returns null if the rectangle is empty.
     pub fn selection(
         self: Request,
@@ -284,7 +285,7 @@ test "xt_checksum: selection origin mode" {
             pages.pointFromPin(.active, sel.start()).?,
         );
         try testing.expectEqual(
-            point.Point{ .active = .{ .x = 9, .y = 4 } },
+            point.Point{ .active = .{ .x = 8, .y = 3 } },
             pages.pointFromPin(.active, sel.end()).?,
         );
     }
