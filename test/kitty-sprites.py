@@ -26,14 +26,53 @@ import math
 import os
 import random
 import re
-import select
 import shutil
 import subprocess
 import sys
-import termios
 import time
-import tty
 import zlib
+
+if sys.platform == "win32":
+    import ctypes
+    import msvcrt
+    import queue
+    import threading
+    from ctypes import wintypes
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.LPDWORD]
+    kernel32.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.Process32FirstW.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(PROCESSENTRY32W),
+    ]
+    kernel32.Process32NextW.argtypes = kernel32.Process32FirstW.argtypes
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [
+        ctypes.POINTER(ctypes.c_ulonglong)
+    ] * 4
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+else:
+    import select
+    import termios
+    import tty
 
 SIZE = 24  # Width and height of a sprite in pixels.
 FRAMES = 8  # Animation frames per sprite, laid out left to right.
@@ -84,15 +123,54 @@ class Terminal:
         self.keys = ""
 
     def __enter__(self):
-        self.saved = termios.tcgetattr(self.fd)
-        tty.setraw(self.fd)
+        if sys.platform == "win32":
+            self.handles = [
+                msvcrt.get_osfhandle(self.fd),
+                msvcrt.get_osfhandle(sys.stdout.fileno()),
+            ]
+            self.saved = []
+            for handle in self.handles:
+                mode = wintypes.DWORD()
+                if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+                    raise RuntimeError("stdin and stdout must be a console")
+                self.saved.append(mode.value)
+            # No line editing, echo or Ctrl+C handling, and replies to
+            # queries arrive as escape sequences.
+            kernel32.SetConsoleMode(self.handles[0], 0x200)
+            # Pass escape sequences through to the terminal.
+            kernel32.SetConsoleMode(self.handles[1], self.saved[1] | 0x5)
+            # Console input can't be polled for bytes, so read it on a thread.
+            self.input = queue.Queue()
+            threading.Thread(target=self.read_input, daemon=True).start()
+        else:
+            self.saved = termios.tcgetattr(self.fd)
+            tty.setraw(self.fd)
         self.out.write(b"\x1b[?1049h\x1b[?25l\x1b[2J")
         return self
 
     def __exit__(self, *_):
         self.out.write(b"\x1b[?2026l\x1b[?25h\x1b[?1049l")
         self.out.flush()
-        termios.tcsetattr(self.fd, termios.TCSAFLUSH, self.saved)
+        if sys.platform == "win32":
+            for handle, mode in zip(self.handles, self.saved):
+                kernel32.SetConsoleMode(handle, mode)
+        else:
+            termios.tcsetattr(self.fd, termios.TCSAFLUSH, self.saved)
+
+    def read_input(self):
+        while data := os.read(self.fd, 4096):
+            self.input.put(data)
+
+    def read(self, timeout):
+        """Return the input that arrives within timeout seconds, or None."""
+        if sys.platform == "win32":
+            try:
+                return self.input.get(timeout=timeout)
+            except queue.Empty:
+                return None
+        if not select.select([self.fd], [], [], timeout)[0]:
+            return None
+        return os.read(self.fd, 4096)
 
     def request(self, query, pattern, timeout=5):
         """Send a query and return the match for its reply.
@@ -104,9 +182,9 @@ class Terminal:
         data = ""
         deadline = time.monotonic() + timeout
         while (left := deadline - time.monotonic()) > 0:
-            if not select.select([self.fd], [], [], left)[0]:
+            if (chunk := self.read(left)) is None:
                 break
-            data += os.read(self.fd, 4096).decode("latin-1")
+            data += chunk.decode("latin-1")
             if match := re.search(pattern, data):
                 self.keys += data[: match.start()] + data[match.end() :]
                 return match
@@ -133,6 +211,32 @@ class CpuMeter:
 
     def __init__(self):
         self.pid = self.find_terminal()
+        if sys.platform == "win32" and self.pid is not None:
+            # PROCESS_QUERY_LIMITED_INFORMATION
+            self.handle = kernel32.OpenProcess(0x1000, False, self.pid)
+            if not self.handle:
+                self.pid = None
+
+    @staticmethod
+    def windows_processes():
+        """Return the name and parent of every process, by process ID."""
+        processes = {}
+        # TH32CS_SNAPPROCESS
+        snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)
+        if snapshot == wintypes.HANDLE(-1).value:
+            return processes
+        try:
+            entry = PROCESSENTRY32W(dwSize=ctypes.sizeof(PROCESSENTRY32W))
+            more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+            while more:
+                processes[entry.th32ProcessID] = (
+                    entry.szExeFile,
+                    entry.th32ParentProcessID,
+                )
+                more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+        finally:
+            kernel32.CloseHandle(snapshot)
+        return processes
 
     @staticmethod
     def ps(pid, field):
@@ -146,6 +250,17 @@ class CpuMeter:
     def find_terminal(self):
         """Return the closest ancestor process that looks like Ghostty."""
         pid = os.getppid()
+        if sys.platform == "win32":
+            processes = self.windows_processes()
+            seen = set()
+            # Process IDs are reused, so a parent can be newer than its child.
+            while pid in processes and pid not in seen:
+                seen.add(pid)
+                name, parent = processes[pid]
+                if "ghostty" in name.lower():
+                    return pid
+                pid = parent
+            return None
         while pid > 1:
             try:
                 if "ghostty" in os.path.basename(self.ps(pid, "comm")).lower():
@@ -160,6 +275,14 @@ class CpuMeter:
         if self.pid is None:
             return None
         try:
+            if sys.platform == "win32":
+                times = [ctypes.c_ulonglong() for _ in range(4)]
+                if not kernel32.GetProcessTimes(
+                    self.handle, *map(ctypes.byref, times)
+                ):
+                    return None
+                # Kernel plus user time, in units of 100 nanoseconds.
+                return (times[2].value + times[3].value) / 1e7
             if sys.platform == "linux":
                 with open(f"/proc/{self.pid}/stat") as f:
                     # The name can contain spaces, so skip past it.
