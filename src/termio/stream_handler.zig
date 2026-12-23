@@ -328,6 +328,8 @@ pub const StreamHandler = struct {
             .selective_erase_rect => self.terminal.selectiveEraseRect(value),
             .fill_rect => self.terminal.fillRect(value.char, value.rect),
             .copy_rect => self.terminal.copyRect(value.src, value.dst_top, value.dst_left),
+            .change_rect_attributes => self.terminal.changeRectAttributes(value.rect, value.change),
+            .attribute_change_extent => self.terminal.flags.attribute_change_extent = value,
             .delete_lines => self.terminal.deleteLines(value),
             .scroll_up => try self.terminal.scrollUp(value),
             .scroll_down => self.terminal.scrollDown(value),

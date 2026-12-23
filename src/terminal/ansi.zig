@@ -83,6 +83,17 @@ pub const StatusDisplay = lib.Enum(
     },
 );
 
+/// The cells that DECCARA and DECRARA change (DECSACE). The default is the
+/// same as stream, but is reported differently.
+pub const AttributeChangeExtent = lib.Enum(
+    lib.target,
+    &.{
+        "default",
+        "stream",
+        "rectangle",
+    },
+);
+
 /// The possible modify key formats to ESC[>{a};{b}m
 /// Note: this is not complete, we should add more as we support more
 pub const ModifyKeyFormat = lib.Enum(

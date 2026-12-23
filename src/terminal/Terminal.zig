@@ -18,7 +18,8 @@ const ansi = @import("ansi.zig");
 const modespkg = @import("modes.zig");
 const charsets = @import("charsets.zig");
 const xt_checksum = @import("xt_checksum.zig");
-const Rect = @import("rect.zig").Rect;
+const rectpkg = @import("rect.zig");
+const Rect = rectpkg.Rect;
 const csi = @import("csi.zig");
 const hyperlink = @import("hyperlink.zig");
 const glyph = @import("apc/glyph.zig");
@@ -137,6 +138,10 @@ flags: packed struct {
 
     /// The checksum variant DECRQCRA computes, set via XTCHECKSUM.
     xt_checksum: xt_checksum.Flags = .{},
+
+    /// The cells that DECCARA and DECRARA change, set via DECSACE. As in
+    /// xterm, only a full reset restores the default.
+    attribute_change_extent: ansi.AttributeChangeExtent = .default,
 
     /// True if the window is focused.
     focused: bool = true,
@@ -4706,6 +4711,167 @@ fn shiftRectRow(
     } else if (from > to) {
         for (0..width) |i| page.swapCells(&cells[from + i], &cells[to + i]);
     }
+}
+
+/// DECCARA and DECRARA - Change or Reverse Attributes in Rectangular Area.
+/// The text and colors of the cells don't change. `rect` is interpreted as in
+/// `eraseRect`, and the cursor and its style don't change.
+///
+/// DECSACE sets which cells are changed:
+///
+///   - By default, the ones from the top-left to the bottom-right of the
+///     rectangle in reading order, like a normal selection. The rows between
+///     them are changed over the full width of the screen. Cells without text
+///     are skipped.
+///   - With `.rectangle`, only the ones inside of the rectangle. Cells without
+///     text become spaces, so that the attributes show.
+///
+/// If only half of a wide character is included, all of it is changed.
+///
+/// If there is no memory for the new styles the remaining cells are not
+/// changed.
+pub fn changeRectAttributes(
+    self: *Terminal,
+    rect: Rect,
+    change: rectpkg.AttributeChange,
+) void {
+    const area = rect.resolve(
+        self.rows,
+        self.cols,
+        if (self.modes.get(.origin)) self.scrolling_region else null,
+    ) orelse return;
+    const exact = self.flags.attribute_change_extent == .rectangle;
+
+    const screen = self.screens.active;
+    defer screen.assertIntegrity();
+
+    // We visit each row with the cursor, and use its style to add the new
+    // styles to the page. That takes care of growing or splitting the page.
+    const old_x = screen.cursor.x;
+    const old_y = screen.cursor.y;
+    const old_style = screen.cursor.style;
+    screen.cursor.style = .{};
+    screen.manualStyleUpdate() catch unreachable; // Can't fail for the default
+    defer {
+        screen.cursorAbsolute(old_x, old_y);
+        screen.cursor.style = old_style;
+        screen.manualStyleUpdate() catch |err| {
+            log.warn("error restoring cursor style err={}", .{err});
+            screen.cursor.style = .{};
+        };
+    }
+
+    var y = area.top;
+    while (y <= area.bottom) : (y += 1) {
+        const left = if (exact or y == area.top) area.left else 0;
+        const right = if (exact or y == area.bottom) area.right else self.cols - 1;
+        screen.cursorAbsolute(left, y);
+        self.changeRowAttributes(left, right + 1, change, exact) catch |err| {
+            log.warn("error changing attributes, ignoring err={}", .{err});
+            return;
+        };
+    }
+}
+
+/// Change the attributes of cells in the cursor row for
+/// `changeRectAttributes`. The cursor style must be the default, and is again
+/// afterwards.
+fn changeRowAttributes(
+    self: *Terminal,
+    left: size.CellCountInt,
+    end_req: size.CellCountInt,
+    change: rectpkg.AttributeChange,
+    fill: bool,
+) PageList.IncreaseCapacityError!void {
+    const screen = self.screens.active;
+    defer {
+        screen.cursor.style = .{};
+        screen.manualStyleUpdate() catch unreachable; // Can't fail for the default
+        screen.cursorMarkDirty();
+    }
+
+    var x = left;
+    var end = end_req;
+    {
+        const cells = screen.cursor.page_pin.cells(.all);
+        if (cells[x].wide == .spacer_tail) x -= 1;
+        if (cells[end - 1].wide == .wide) end += 1;
+    }
+
+    while (x < end) {
+        // Find the run of cells that all change in the same way.
+        const run: usize, const blank: bool, const new_style: style.Style = run: {
+            const page = screen.cursor.page_pin.node.page();
+            const cells = page.getCells(screen.cursor.page_row)[x..end];
+            const first = cells[0];
+            const blank = isBlank(first);
+
+            var len: usize = 1;
+            while (len < cells.len) : (len += 1) {
+                const cell = cells[len];
+                if (cell.style_id != first.style_id or isBlank(cell) != blank) break;
+
+                // The background of an erased cell is in its content.
+                if (blank and
+                    @as(u64, @bitCast(cell)) != @as(u64, @bitCast(first))) break;
+            }
+
+            const old_style: style.Style = switch (first.content_tag) {
+                .codepoint, .codepoint_grapheme => if (first.style_id == style.default_id)
+                    .{}
+                else
+                    page.styles.get(page.memory, first.style_id).*,
+                .bg_color_palette => .{
+                    .bg_color = .palette(first.content.color_palette.data),
+                },
+                .bg_color_rgb => .{ .bg_color = .rgb(.{
+                    .r = first.content.color_rgb.r,
+                    .g = first.content.color_rgb.g,
+                    .b = first.content.color_rgb.b,
+                }) },
+            };
+
+            break :run .{ len, blank, change.apply(old_style) };
+        };
+        defer x += @intCast(run);
+
+        if (blank and !fill) continue;
+
+        // This can replace the page, so everything from above is stale.
+        screen.cursor.style = new_style;
+        try screen.manualStyleUpdate();
+        const new_id = screen.cursor.style_id;
+
+        const page = screen.cursor.page_pin.node.page();
+        const row = screen.cursor.page_row;
+        const cells = page.getCells(row)[x..][0..run];
+        const old_id = cells[0].style_id;
+
+        if (new_id != old_id) {
+            if (new_id != style.default_id) {
+                page.styles.useMultiple(page.memory, new_id, @intCast(run));
+                row.styled = true;
+            }
+            for (cells) |*cell| cell.style_id = new_id;
+            if (old_id != style.default_id) {
+                page.styles.releaseMultiple(page.memory, old_id, @intCast(run));
+            }
+        }
+
+        if (blank) {
+            for (cells) |*cell| {
+                cell.content_tag = .codepoint;
+                cell.content = .{ .codepoint = .{ .data = ' ' } };
+            }
+            row.markWritten();
+        }
+    }
+}
+
+/// Whether a cell has nothing in it for `changeRectAttributes`. The spacers of
+/// wide characters have no text either, but belong to one that does.
+fn isBlank(cell: Cell) bool {
+    return cell.wide == .narrow and !cell.hasText();
 }
 
 /// Erase the line.
@@ -16236,6 +16402,200 @@ test "Terminal: copyRect grows the page" {
         }
     }
     t.screens.active.assertIntegrity();
+}
+
+/// Test that exactly the cells marked `x` in a picture of the screen are bold.
+fn expectBold(t: *Terminal, rows: []const []const u8) !void {
+    for (rows, 0..) |expected, y| {
+        const pin = t.screens.active.pages.pin(.{ .active = .{ .y = @intCast(y) } }).?;
+        pin.node.page().assertIntegrity();
+        var buf: [256]u8 = undefined;
+        const cells = pin.cells(.all);
+        for (cells, buf[0..cells.len]) |*cell, *c| {
+            c.* = if (pin.style(cell).flags.bold) 'x' else '.';
+        }
+        try testing.expectEqualStrings(expected, buf[0..cells.len]);
+    }
+}
+
+test "Terminal: changeRectAttributes rectangle" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    try t.setAttribute(.{ .italic = {} });
+    t.flags.attribute_change_extent = .rectangle;
+    t.changeRectAttributes(.{ .top = 2, .left = 2, .bottom = 3, .right = 4 }, .fromSet(&.{1}));
+    try expectBold(&t, &.{ "......", ".xxx..", ".xxx..", "......" });
+
+    // The cursor, its style, and its pending wrap don't change.
+    try testing.expectEqual(5, t.screens.active.cursor.x);
+    try testing.expectEqual(3, t.screens.active.cursor.y);
+    try testing.expect(t.screens.active.cursor.pending_wrap);
+    try testing.expectEqual(
+        style.Style{ .flags = .{ .italic = true } },
+        t.screens.active.cursor.style,
+    );
+
+    // Reversing part of it.
+    t.changeRectAttributes(.{ .top = 3, .left = 1, .bottom = 4, .right = 3 }, .fromReverse(&.{1}));
+    try expectBold(&t, &.{ "......", ".xxx..", "x..x..", "xxx..." });
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("abcdef\nABCDEF\nzyxwvu\nZYXWVU", str);
+    }
+
+    // All of the styles are released.
+    t.changeRectAttributes(.{}, .fromSet(&.{0}));
+    try expectBold(&t, &.{ "......", "......", "......", "......" });
+    try t.setAttribute(.{ .unset = {} });
+    try testing.expectEqual(0, t.screens.active.cursor.page_pin.node.page().styles.count());
+}
+
+test "Terminal: changeRectAttributes stream" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.changeRectAttributes(.{ .top = 1, .left = 3, .bottom = 3, .right = 4 }, .fromSet(&.{1}));
+    try expectBold(&t, &.{ "..xxxx", "xxxxxx", "xxxx..", "......" });
+}
+
+test "Terminal: changeRectAttributes blank cells" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("ab");
+    t.setCursorPos(1, 5);
+    try t.printString("c");
+    try t.setAttribute(.{ .@"256_bg" = 3 });
+    t.eraseRect(.{ .top = 1, .left = 6, .bottom = 1, .right = 6 });
+    try t.setAttribute(.{ .unset = {} });
+
+    // A stream skips them.
+    t.changeRectAttributes(.{}, .fromSet(&.{1}));
+    try expectBold(&t, &.{ "xx..x.", "......" });
+    try testing.expect(t.screens.active.pages.getCell(.{ .active = .{ .y = 1 } }).?.cell.isZero());
+
+    // A rectangle makes them spaces, and keeps the color they were erased with.
+    t.flags.attribute_change_extent = .rectangle;
+    t.changeRectAttributes(.{ .top = 1, .bottom = 1 }, .fromSet(&.{1}));
+    try expectBold(&t, &.{ "xxxxxx", "......" });
+    const pin = t.screens.active.pages.pin(.{ .active = .{} }).?;
+    const cells = pin.cells(.all);
+    try testing.expectEqual(' ', cells[2].codepoint());
+    try testing.expectEqual(' ', cells[5].codepoint());
+    try testing.expectEqual(style.Style.Color.none, pin.style(&cells[2]).bg_color);
+    try testing.expectEqual(style.Style.Color.palette(3), pin.style(&cells[5]).bg_color);
+}
+
+test "Terminal: changeRectAttributes keeps other styling" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.setAttribute(.{ .@"8_fg" = .red });
+    try t.printString("ab");
+    try t.setAttribute(.{ .italic = {} });
+    t.setProtectedMode(.dec);
+    try t.screens.active.startHyperlink("http://example.com", null);
+    try t.printString("e\u{301}d");
+    t.changeRectAttributes(.{}, .fromSet(&.{1}));
+    try expectBold(&t, &.{"xxxx.."});
+
+    const pin = t.screens.active.pages.pin(.{ .active = .{} }).?;
+    const cells = pin.cells(.all);
+    for (cells[0..4], 0..) |*cell, x| {
+        const s = pin.style(cell);
+        try testing.expectEqual(style.Style.Color.palette(1), s.fg_color);
+        try testing.expectEqual(x >= 2, s.flags.italic);
+        try testing.expectEqual(x >= 2, cell.protected);
+        try testing.expectEqual(x >= 2, cell.hyperlink);
+    }
+    try testing.expect(cells[2].hasGrapheme());
+}
+
+test "Terminal: changeRectAttributes wide characters" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 8 });
+    defer t.deinit(alloc);
+
+    try t.printString("a😀b😀c");
+    t.flags.attribute_change_extent = .rectangle;
+    t.changeRectAttributes(.{ .left = 3, .right = 5 }, .fromSet(&.{1}));
+    try expectBold(&t, &.{".xxxxx.."});
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("a😀b😀c", str);
+    }
+}
+
+test "Terminal: changeRectAttributes origin mode" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("abcdef\nABCDEF\nzyxwvu\nZYXWVU");
+    t.modes.set(.enable_left_and_right_margin, true);
+    t.setLeftAndRightMargin(2, 4);
+    t.setTopAndBottomMargin(2, 4);
+    t.modes.set(.origin, true);
+
+    // The rows of a stream aren't limited to the margins.
+    t.changeRectAttributes(.{ .top = 1, .left = 2, .bottom = 2, .right = 3 }, .fromSet(&.{1}));
+    try expectBold(&t, &.{ "......", "..xxxx", "xxxx..", "......" });
+}
+
+test "Terminal: changeRectAttributes many styles" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 4, .cols = 80 });
+    defer t.deinit(alloc);
+
+    // Every cell has its own style, so there are as many new ones, and the
+    // page has to make room for them.
+    for (0..4) |y| {
+        t.setCursorPos(y + 1, 1);
+        for (0..80) |x| {
+            try t.setAttribute(.{ .direct_color_fg = .{
+                .r = @intCast(x),
+                .g = @intCast(y),
+                .b = 1,
+            } });
+            try t.print('x');
+        }
+    }
+    t.changeRectAttributes(.{}, .fromSet(&.{1}));
+
+    for (0..4) |y| {
+        const pin = t.screens.active.pages.pin(.{ .active = .{ .y = @intCast(y) } }).?;
+        pin.node.page().assertIntegrity();
+        for (pin.cells(.all), 0..) |*cell, x| {
+            const s = pin.style(cell);
+            try testing.expect(s.flags.bold);
+            try testing.expectEqual(style.Style.Color.rgb(.{
+                .r = @intCast(x),
+                .g = @intCast(y),
+                .b = 1,
+            }), s.fg_color);
+        }
+    }
+}
+
+test "Terminal: DECSACE is reset by RIS but not DECSTR" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 2, .cols = 2 });
+    defer t.deinit(alloc);
+
+    t.flags.attribute_change_extent = .rectangle;
+    t.softReset();
+    try testing.expectEqual(.rectangle, t.flags.attribute_change_extent);
+    t.fullReset();
+    try testing.expectEqual(.default, t.flags.attribute_change_extent);
 }
 
 test "Terminal: insertColumns" {

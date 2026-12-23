@@ -11,7 +11,8 @@ const ansi = @import("ansi.zig");
 const charsets = @import("charsets.zig");
 const device_attributes = @import("device_attributes.zig");
 const xt_checksum = @import("xt_checksum.zig");
-const Rect = @import("rect.zig").Rect;
+const rectpkg = @import("rect.zig");
+const Rect = rectpkg.Rect;
 const device_status = @import("device_status.zig");
 const csi = @import("csi.zig");
 const kitty = @import("kitty.zig");
@@ -149,6 +150,8 @@ pub const Action = union(Key) {
     selective_erase_rect: Rect,
     fill_rect: FillRect,
     copy_rect: CopyRect,
+    change_rect_attributes: ChangeRectAttributes,
+    attribute_change_extent: ansi.AttributeChangeExtent,
 
     pub const Key = lib.Enum(
         lib.target,
@@ -267,6 +270,8 @@ pub const Action = union(Key) {
             "selective_erase_rect",
             "fill_rect",
             "copy_rect",
+            "change_rect_attributes",
+            "attribute_change_extent",
         },
     );
 
@@ -474,6 +479,13 @@ pub const Action = union(Key) {
         src: Rect,
         dst_top: u16,
         dst_left: u16,
+    };
+
+    /// A request to change the attributes of the cells in a rectangle
+    /// (DECCARA and DECRARA).
+    pub const ChangeRectAttributes = extern struct {
+        rect: Rect,
+        change: rectpkg.AttributeChange,
     };
 
     pub const XtChecksumExtension = struct {
@@ -2650,6 +2662,15 @@ pub fn Stream(comptime H: type) type {
                                 }
                             },
 
+                            // DECCARA - Change Attributes in Rectangular Area
+                            '$' => {
+                                const n = @min(4, input.params.len);
+                                self.handler.vt(.change_rect_attributes, .{
+                                    .rect = rectParams(input.params[0..n]),
+                                    .change = rectpkg.AttributeChange.fromSet(input.params[n..]),
+                                });
+                            },
+
                             else => log.warn(
                                 "unknown CSI s with intermediate: {f}",
                                 .{input},
@@ -2805,6 +2826,22 @@ pub fn Stream(comptime H: type) type {
                             .{input},
                         );
                     },
+                    // DECRARA - Reverse Attributes in Rectangular Area
+                    1 => switch (input.intermediates[0]) {
+                        '$' => {
+                            const n = @min(4, input.params.len);
+                            self.handler.vt(.change_rect_attributes, .{
+                                .rect = rectParams(input.params[0..n]),
+                                .change = rectpkg.AttributeChange.fromReverse(input.params[n..]),
+                            });
+                        },
+
+                        else => log.warn(
+                            "ignoring unimplemented CSI t with intermediates: {f}",
+                            .{input},
+                        ),
+                    },
+
                     else => log.warn(
                         "ignoring unimplemented CSI t with intermediates: {f}",
                         .{input},
@@ -3022,9 +3059,22 @@ pub fn Stream(comptime H: type) type {
                     else => log.warn("unimplemented CSI action: {f}", .{input}),
                 },
 
-                // DECFRA - Fill Rectangular Area
                 'x' => switch (input.intermediates.len) {
                     1 => switch (input.intermediates[0]) {
+                        // DECSACE - Select Attribute Change Extent
+                        '*' => {
+                            const extent: ?ansi.AttributeChangeExtent = switch (input.params.len) {
+                                0 => .default,
+                                1 => std.enums.fromInt(ansi.AttributeChangeExtent, input.params[0]),
+                                else => null,
+                            };
+                            self.handler.vt(.attribute_change_extent, extent orelse {
+                                log.warn("invalid DECSACE command: {f}", .{input});
+                                return;
+                            });
+                        },
+
+                        // DECFRA - Fill Rectangular Area
                         '$' => {
                             // The fill character has no default.
                             if (input.params.len < 1 or input.params.len > 5) {
@@ -4401,6 +4451,64 @@ test "stream: DECRQCRA dispatch" {
         } else {
             try testing.expectEqual(0, s.handler.calls);
         }
+    }
+}
+
+test "stream: DECCARA, DECRARA, and DECSACE dispatch" {
+    const H = struct {
+        change: ?Action.ChangeRectAttributes = null,
+        extent: ?ansi.AttributeChangeExtent = null,
+
+        pub fn vt(self: *@This(), comptime action: Action.Tag, value: Action.Value(action)) void {
+            switch (action) {
+                .change_rect_attributes => self.change = value,
+                .attribute_change_extent => self.extent = value,
+                else => {},
+            }
+        }
+    };
+
+    const rect: Rect = .{ .top = 1, .left = 2, .bottom = 3, .right = 4 };
+    const bold: rectpkg.AttributeChange.Attributes = .{ .bold = true };
+    const cases = [_]struct {
+        input: []const u8,
+        change: ?Action.ChangeRectAttributes = null,
+        extent: ?ansi.AttributeChangeExtent = null,
+    }{
+        .{
+            .input = "\x1b[1;2;3;4;1$r",
+            .change = .{ .rect = rect, .change = .{ .clear = bold, .invert = bold } },
+        },
+        .{
+            .input = "\x1b[1;2;3;4;1;22$r",
+            .change = .{ .rect = rect, .change = .{ .clear = bold } },
+        },
+        .{
+            .input = "\x1b[1;2;3;4;1$t",
+            .change = .{ .rect = rect, .change = .{ .invert = bold } },
+        },
+        .{ .input = "\x1b[1;2$r", .change = .{
+            .rect = .{ .top = 1, .left = 2 },
+            .change = .{},
+        } },
+        .{ .input = "\x1b[$t", .change = .{ .rect = .{}, .change = .{} } },
+        .{ .input = "\x1b[1;2;3;4;1*r" },
+        .{ .input = "\x1b[1;2;3;4;1*t" },
+
+        .{ .input = "\x1b[*x", .extent = .default },
+        .{ .input = "\x1b[0*x", .extent = .default },
+        .{ .input = "\x1b[1*x", .extent = .stream },
+        .{ .input = "\x1b[2*x", .extent = .rectangle },
+        .{ .input = "\x1b[3*x" },
+        .{ .input = "\x1b[1;2*x" },
+        .{ .input = "\x1b[2x" },
+    };
+
+    for (cases) |case| {
+        var s: Stream(H) = .init(.{ .handler = .{} });
+        s.nextSlice(case.input);
+        try testing.expectEqual(case.change, s.handler.change);
+        try testing.expectEqual(case.extent, s.handler.extent);
     }
 }
 

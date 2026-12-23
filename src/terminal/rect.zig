@@ -1,8 +1,9 @@
 //! The rectangular area addressed by the VT420 rectangle sequences
-//! (DECCRA, DECERA, DECSERA, DECFRA, DECRQCRA).
+//! (DECCARA, DECCRA, DECERA, DECSERA, DECFRA, DECRARA, DECRQCRA).
 const std = @import("std");
 const testing = std.testing;
 const size = @import("size.zig");
+const style = @import("style.zig");
 const Terminal = @import("Terminal.zig");
 
 /// A rectangle as it arrives in `Pt ; Pl ; Pb ; Pr`. The coordinates are
@@ -55,6 +56,221 @@ pub const Rect = extern struct {
         return std.math.clamp(n +| margin, 1, max);
     }
 };
+
+/// A change to the attributes of a cell, from DECCARA or DECRARA. Any list
+/// of their parameters comes down to clearing some attributes and then
+/// inverting some.
+pub const AttributeChange = extern struct {
+    clear: Attributes = .{},
+    invert: Attributes = .{},
+
+    /// The attributes that can be changed. DEC only has the VT420's own
+    /// attributes. Invisible is an xterm extension.
+    pub const Attributes = packed struct(u8) {
+        bold: bool = false,
+        underline: bool = false,
+        blink: bool = false,
+        inverse: bool = false,
+        invisible: bool = false,
+        _padding: u3 = 0,
+
+        /// The attributes that a parameter of zero stands for. As in xterm
+        /// this doesn't have the extension.
+        const all: Attributes = .{
+            .bold = true,
+            .underline = true,
+            .blink = true,
+            .inverse = true,
+        };
+
+        fn int(self: Attributes) u8 {
+            return @bitCast(self);
+        }
+
+        /// The attribute that an SGR parameter turns on, or null if it
+        /// can't be changed.
+        fn fromSgr(param: u16) ?Attributes {
+            return switch (param) {
+                1 => .{ .bold = true },
+                4 => .{ .underline = true },
+                5 => .{ .blink = true },
+                7 => .{ .inverse = true },
+                8 => .{ .invisible = true },
+                else => null,
+            };
+        }
+    };
+
+    /// The change made by the SGR parameters of DECCARA. Unknown parameters,
+    /// including colors, are ignored.
+    pub fn fromSet(params: []const u16) AttributeChange {
+        var clear: u8 = 0;
+        var invert: u8 = 0;
+        for (params) |param| {
+            if (Attributes.fromSgr(param)) |attr| {
+                // Turning on is clearing and then inverting.
+                clear |= attr.int();
+                invert |= attr.int();
+                continue;
+            }
+
+            const attr = switch (param) {
+                0 => Attributes.all,
+                22, 24, 25, 27, 28 => Attributes.fromSgr(param - 20) orelse
+                    // 22 turns off 1 rather than 2.
+                    Attributes{ .bold = true },
+                else => continue,
+            };
+            clear |= attr.int();
+            invert &= ~attr.int();
+        }
+
+        return .{ .clear = @bitCast(clear), .invert = @bitCast(invert) };
+    }
+
+    /// The change made by the parameters of DECRARA. Unknown parameters are
+    /// ignored.
+    pub fn fromReverse(params: []const u16) AttributeChange {
+        var invert: u8 = 0;
+        for (params) |param| {
+            const attr = if (param == 0)
+                Attributes.all
+            else
+                Attributes.fromSgr(param) orelse continue;
+            invert ^= attr.int();
+        }
+
+        return .{ .invert = @bitCast(invert) };
+    }
+
+    /// Apply the change to a style.
+    pub fn apply(self: AttributeChange, s: style.Style) style.Style {
+        const old: Attributes = .{
+            .bold = s.flags.bold,
+            .underline = s.flags.underline != .none,
+            .blink = s.flags.blink,
+            .inverse = s.flags.inverse,
+            .invisible = s.flags.invisible,
+        };
+        const new: Attributes = @bitCast(
+            (old.int() & ~self.clear.int()) ^ self.invert.int(),
+        );
+
+        var result = s;
+        result.flags.bold = new.bold;
+        result.flags.blink = new.blink;
+        result.flags.inverse = new.inverse;
+        result.flags.invisible = new.invisible;
+        // An existing underline keeps its kind.
+        if (new.underline != old.underline) {
+            result.flags.underline = if (new.underline) .single else .none;
+        }
+        return result;
+    }
+};
+
+test "AttributeChange: fromSet" {
+    const plain: style.Style = .{};
+    const bold: style.Style = .{ .flags = .{ .bold = true } };
+    const everything: style.Style = .{
+        .fg_color = .palette(1),
+        .flags = .{
+            .bold = true,
+            .italic = true,
+            .blink = true,
+            .inverse = true,
+            .invisible = true,
+            .underline = .curly,
+        },
+    };
+
+    const cases = [_]struct {
+        params: []const u16,
+        in: style.Style,
+        out: style.Style,
+    }{
+        .{ .params = &.{}, .in = everything, .out = everything },
+        .{ .params = &.{1}, .in = plain, .out = bold },
+        .{ .params = &.{1}, .in = bold, .out = bold },
+        .{ .params = &.{22}, .in = bold, .out = plain },
+        .{ .params = &.{ 1, 22 }, .in = bold, .out = plain },
+        .{ .params = &.{ 22, 1 }, .in = plain, .out = bold },
+        .{ .params = &.{ 4, 0, 1 }, .in = plain, .out = bold },
+        .{ .params = &.{4}, .in = plain, .out = .{ .flags = .{ .underline = .single } } },
+        .{ .params = &.{4}, .in = everything, .out = everything },
+        .{
+            .params = &.{ 1, 4, 5, 7, 8 },
+            .in = plain,
+            .out = .{ .flags = .{
+                .bold = true,
+                .underline = .single,
+                .blink = true,
+                .inverse = true,
+                .invisible = true,
+            } },
+        },
+        .{
+            .params = &.{0},
+            .in = everything,
+            .out = .{
+                .fg_color = .palette(1),
+                .flags = .{ .italic = true, .invisible = true },
+            },
+        },
+        .{
+            .params = &.{ 22, 24, 25, 27, 28 },
+            .in = everything,
+            .out = .{
+                .fg_color = .palette(1),
+                .flags = .{ .italic = true },
+            },
+        },
+        // Colors and other attributes are ignored.
+        .{ .params = &.{ 2, 3, 9, 31, 42, 23, 26, 65535 }, .in = plain, .out = plain },
+    };
+
+    for (cases) |case| try testing.expectEqual(
+        case.out,
+        AttributeChange.fromSet(case.params).apply(case.in),
+    );
+}
+
+test "AttributeChange: fromReverse" {
+    const plain: style.Style = .{};
+    const bold: style.Style = .{ .flags = .{ .bold = true } };
+
+    const cases = [_]struct {
+        params: []const u16,
+        in: style.Style,
+        out: style.Style,
+    }{
+        .{ .params = &.{}, .in = bold, .out = bold },
+        .{ .params = &.{1}, .in = plain, .out = bold },
+        .{ .params = &.{1}, .in = bold, .out = plain },
+        .{ .params = &.{ 1, 1 }, .in = plain, .out = plain },
+        .{
+            .params = &.{0},
+            .in = bold,
+            .out = .{ .flags = .{
+                .underline = .single,
+                .blink = true,
+                .inverse = true,
+            } },
+        },
+        .{
+            .params = &.{ 4, 8 },
+            .in = .{ .flags = .{ .underline = .curly } },
+            .out = .{ .flags = .{ .invisible = true } },
+        },
+        // The parameters that turn attributes off mean nothing here.
+        .{ .params = &.{ 22, 31 }, .in = bold, .out = bold },
+    };
+
+    for (cases) |case| try testing.expectEqual(
+        case.out,
+        AttributeChange.fromReverse(case.params).apply(case.in),
+    );
+}
 
 test "Rect: resolve" {
     const region: Terminal.ScrollingRegion = .{

@@ -192,6 +192,10 @@ pub const Handler = struct {
                             'q' => .decscusr,
                             else => .none,
                         },
+                        '*' => switch (buffer.data[1]) {
+                            'x' => .decsace,
+                            else => .none,
+                        },
                         else => .none,
                     },
                     // XTQMODKEYS: `> Pp m`. We only report modifyOtherKeys
@@ -264,6 +268,7 @@ pub const Command = union(enum) {
         decscusr,
         decstbm,
         decslrm,
+        decsace,
         modify_other_keys,
 
         /// Fixed upper bound for an encoded DECRPSS response. The comptime
@@ -311,6 +316,9 @@ pub const Command = union(enum) {
                         t.scrolling_region.right + 1,
                     });
                 },
+                .decsace => try writer.print("{d}*x", .{
+                    @backingInt(t.flags.attribute_change_extent),
+                }),
                 .modify_other_keys => {
                     const report = try t.modifyOtherKeysReport(
                         writer.buffer[writer.end..],
@@ -522,6 +530,10 @@ test "DECRQSS response encoding" {
     t.scrolling_region.left = 2;
     t.scrolling_region.right = 69;
     try S.expectResponse(&t, .decslrm, "\x1BP1$r3;70s\x1B\\");
+
+    try S.expectResponse(&t, .decsace, "\x1BP1$r0*x\x1B\\");
+    t.flags.attribute_change_extent = .rectangle;
+    try S.expectResponse(&t, .decsace, "\x1BP1$r2*x\x1B\\");
 }
 
 test "DECRQSS largest response fits fixed buffer" {
