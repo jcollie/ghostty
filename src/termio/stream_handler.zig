@@ -879,11 +879,12 @@ pub const StreamHandler = struct {
                 // 6 = Selective erase
                 // 21 = Horizontal scrolling
                 // 22 = Color text
+                // 28 = Rectangular editing
                 // 52 = Clipboard access
                 .write_stable = if (self.clipboard_write != .deny)
-                    "\x1B[?62;6;21;22;52c"
+                    "\x1B[?62;6;21;22;28;52c"
                 else
-                    "\x1B[?62;6;21;22c",
+                    "\x1B[?62;6;21;22;28c",
             }),
 
             .secondary => self.messageWriter(.{

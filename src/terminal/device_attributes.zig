@@ -47,6 +47,7 @@ pub const Primary = struct {
         .selective_erase,
         .horizontal_scrolling,
         .ansi_color,
+        .rectangular_editing,
     },
 
     /// DA1 feature attribute codes.
@@ -179,7 +180,7 @@ test "primary default" {
     var buf: [64]u8 = undefined;
     var writer: std.Io.Writer = .fixed(&buf);
     try (Primary{}).encode(&writer);
-    try testing.expectEqualStrings("\x1b[?62;6;21;22c", writer.buffered());
+    try testing.expectEqualStrings("\x1b[?62;6;21;22;28c", writer.buffered());
 }
 
 test "primary with clipboard" {
