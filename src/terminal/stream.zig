@@ -152,6 +152,8 @@ pub const Action = union(Key) {
     copy_rect: CopyRect,
     change_rect_attributes: ChangeRectAttributes,
     attribute_change_extent: ansi.AttributeChangeExtent,
+    scroll_left: usize,
+    scroll_right: usize,
 
     pub const Key = lib.Enum(
         lib.target,
@@ -272,6 +274,8 @@ pub const Action = union(Key) {
             "copy_rect",
             "change_rect_attributes",
             "attribute_change_extent",
+            "scroll_left",
+            "scroll_right",
         },
     );
 
@@ -1765,6 +1769,20 @@ pub fn Stream(comptime H: type) type {
                             },
                         }),
 
+                        // SR - Scroll Right
+                        1 => if (input.final == 'A' and input.intermediates[0] == ' ')
+                            self.handler.vt(.scroll_right, switch (input.params.len) {
+                                0 => 1,
+                                1 => @max(1, input.params[0]),
+                                else => {
+                                    @branchHint(.unlikely);
+                                    log.warn("invalid SR command: {f}", .{input});
+                                    return;
+                                },
+                            })
+                        else
+                            log.warn("unimplemented CSI action: {f}", .{input}),
+
                         else => log.warn(
                             "ignoring unimplemented CSI A with intermediates: {s}",
                             .{input.intermediates},
@@ -2932,6 +2950,24 @@ pub fn Stream(comptime H: type) type {
                             return;
                         },
                     }),
+
+                    1 => switch (input.intermediates[0]) {
+                        // SL - Scroll Left
+                        ' ' => self.handler.vt(.scroll_left, switch (input.params.len) {
+                            0 => 1,
+                            1 => @max(1, input.params[0]),
+                            else => {
+                                @branchHint(.unlikely);
+                                log.warn("invalid SL command: {f}", .{input});
+                                return;
+                            },
+                        }),
+
+                        else => log.warn(
+                            "ignoring unimplemented CSI @: {f}",
+                            .{input},
+                        ),
+                    },
 
                     else => log.warn(
                         "ignoring unimplemented CSI @: {f}",
@@ -5465,6 +5501,53 @@ test "stream: DECIC and DECDC" {
     for ("\x1B[3}\x1B[3~") |c| s.next(c);
     try testing.expect(s.handler.insert == null);
     try testing.expect(s.handler.delete == null);
+}
+
+test "stream: SL and SR" {
+    const H = struct {
+        left: ?usize = null,
+        right: ?usize = null,
+        other: bool = false,
+
+        pub fn vt(self: *@This(), comptime action: Action.Tag, value: Action.Value(action)) void {
+            switch (action) {
+                .scroll_left => self.left = value,
+                .scroll_right => self.right = value,
+                else => self.other = true,
+            }
+        }
+    };
+
+    const cases = [_]struct {
+        input: []const u8,
+        expected: H = .{},
+    }{
+        .{ .input = "\x1b[ @", .expected = .{ .left = 1 } },
+        .{ .input = "\x1b[0 @", .expected = .{ .left = 1 } },
+        .{ .input = "\x1b[5 @", .expected = .{ .left = 5 } },
+        .{ .input = "\x1b[ A", .expected = .{ .right = 1 } },
+        .{ .input = "\x1b[0 A", .expected = .{ .right = 1 } },
+        .{ .input = "\x1b[5 A", .expected = .{ .right = 5 } },
+
+        // Invalid
+        .{ .input = "\x1b[1;2 @" },
+        .{ .input = "\x1b[1;2 A" },
+        .{ .input = "\x1b[1$@" },
+        .{ .input = "\x1b[1$A" },
+
+        // SCP, which shares its final character with an alias of CUU.
+        .{ .input = "\x1b[1 k" },
+
+        // Without the space these are ICH and CUU.
+        .{ .input = "\x1b[2@", .expected = .{ .other = true } },
+        .{ .input = "\x1b[2A", .expected = .{ .other = true } },
+    };
+
+    for (cases) |case| {
+        var s: Stream(H) = .init(.{ .handler = .{} });
+        s.nextSlice(case.input);
+        try testing.expectEqual(case.expected, s.handler);
+    }
 }
 
 test "stream: DECBI and DECFI" {

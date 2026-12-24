@@ -774,6 +774,8 @@ pub const Handler = struct {
             .copy_rect => self.terminal.copyRect(value.src, value.dst_top, value.dst_left),
             .change_rect_attributes => self.terminal.changeRectAttributes(value.rect, value.change),
             .attribute_change_extent => self.terminal.flags.attribute_change_extent = value,
+            .scroll_left => self.terminal.scrollLeft(value),
+            .scroll_right => self.terminal.scrollRight(value),
             .delete_lines => self.terminal.deleteLines(value),
             .scroll_up => try self.terminal.scrollUp(value),
             .scroll_down => self.terminal.scrollDown(value),

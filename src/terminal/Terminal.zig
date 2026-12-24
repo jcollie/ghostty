@@ -4334,6 +4334,45 @@ pub fn deleteColumns(self: *Terminal, count: usize) void {
     }
 }
 
+/// SL - Scroll Left. Shifts the contents of the scrolling region left by
+/// count columns. The contents of the left-most columns are lost, and blank
+/// columns are inserted at the right margin.
+///
+/// The cursor and its pending wrap state don't change. As in xterm, this does
+/// nothing if the cursor is outside the scrolling region.
+pub fn scrollLeft(self: *Terminal, count: usize) void {
+    self.scrollColumns(count, .left);
+}
+
+/// SR - Scroll Right. This is `scrollLeft` in the other direction.
+pub fn scrollRight(self: *Terminal, count: usize) void {
+    self.scrollColumns(count, .right);
+}
+
+fn scrollColumns(
+    self: *Terminal,
+    count: usize,
+    direction: enum { left, right },
+) void {
+    if (!self.cursorInScrollingRegion()) return;
+
+    const screen = self.screens.active;
+    const old_x = screen.cursor.x;
+    const old_y = screen.cursor.y;
+    const old_wrap = screen.cursor.pending_wrap;
+    defer {
+        screen.cursorAbsolute(old_x, old_y);
+        screen.cursor.pending_wrap = old_wrap;
+    }
+
+    // Scrolling is inserting or deleting columns at the left margin.
+    screen.cursorAbsolute(self.scrolling_region.left, old_y);
+    switch (direction) {
+        .left => self.deleteColumns(count),
+        .right => self.insertColumns(count),
+    }
+}
+
 /// DECBI - Back Index. If the cursor is on the left margin, the contents
 /// of the scrolling region are shifted one column right and a blank
 /// column is inserted at the left margin. Otherwise the cursor moves one
@@ -4363,13 +4402,7 @@ pub fn forwardIndex(self: *Terminal) void {
     self.screens.active.cursor.pending_wrap = false;
 
     if (self.screens.active.cursor.x == self.scrolling_region.right) {
-        // Scrolling the region left means deleting its left-most column,
-        // not the one under the cursor.
-        const old_x = self.screens.active.cursor.x;
-        const old_y = self.screens.active.cursor.y;
-        defer self.screens.active.cursorAbsolute(old_x, old_y);
-        self.screens.active.cursorAbsolute(self.scrolling_region.left, old_y);
-        self.deleteColumns(1);
+        self.scrollLeft(1);
         return;
     }
 
@@ -16600,6 +16633,171 @@ test "Terminal: DECSACE is reset by RIS but not DECSTR" {
     try testing.expectEqual(.rectangle, t.flags.attribute_change_extent);
     t.fullReset();
     try testing.expectEqual(.default, t.flags.attribute_change_extent);
+}
+
+test "Terminal: scrollLeft and scrollRight" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 3, .cols = 5 });
+    defer t.deinit(alloc);
+
+    try t.printString("ABCDE\nFGHIJ\nKLMNO");
+
+    // Every row moves, whichever column the cursor is in.
+    t.setCursorPos(2, 4);
+    t.clearDirty();
+    t.scrollLeft(2);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("CDE\nHIJ\nMNO", str);
+    }
+    for (0..3) |y| try testing.expect(t.isDirty(.{ .active = .{ .y = @intCast(y) } }));
+    try testing.expectEqual(3, t.screens.active.cursor.x);
+    try testing.expectEqual(1, t.screens.active.cursor.y);
+
+    t.clearDirty();
+    t.scrollRight(1);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings(" CDE\n HIJ\n MNO", str);
+    }
+    for (0..3) |y| try testing.expect(t.isDirty(.{ .active = .{ .y = @intCast(y) } }));
+    try testing.expectEqual(3, t.screens.active.cursor.x);
+    try testing.expectEqual(1, t.screens.active.cursor.y);
+}
+
+test "Terminal: scrollLeft and scrollRight past the width" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 3, .cols = 5 });
+    defer t.deinit(alloc);
+
+    try t.printString("ABCDE\nFGHIJ\nKLMNO");
+    t.scrollLeft(99);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("", str);
+    }
+    t.setCursorPos(1, 1);
+    try t.printString("ABCDE\nFGHIJ\nKLMNO");
+    t.scrollRight(std.math.maxInt(usize));
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("", str);
+    }
+}
+
+test "Terminal: scrollLeft and scrollRight with margins" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 3, .cols = 5 });
+    defer t.deinit(alloc);
+
+    try t.printString("ABCDE\nFGHIJ\nKLMNO");
+    t.modes.set(.enable_left_and_right_margin, true);
+    t.setTopAndBottomMargin(2, 3);
+    t.setLeftAndRightMargin(2, 4);
+    t.setCursorPos(2, 3);
+
+    t.scrollLeft(1);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("ABCDE\nFHI J\nKMN O", str);
+    }
+    t.scrollRight(2);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("ABCDE\nF  HJ\nK  MO", str);
+    }
+}
+
+test "Terminal: scrollLeft and scrollRight outside scrolling region" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 3, .cols = 5 });
+    defer t.deinit(alloc);
+
+    try t.printString("ABCDE\nFGHIJ\nKLMNO");
+    t.modes.set(.enable_left_and_right_margin, true);
+    t.setTopAndBottomMargin(2, 3);
+    t.setLeftAndRightMargin(2, 4);
+
+    for ([_][2]usize{ .{ 1, 3 }, .{ 2, 1 }, .{ 2, 5 } }) |pos| {
+        t.setCursorPos(pos[0], pos[1]);
+        t.scrollLeft(1);
+        t.scrollRight(1);
+    }
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("ABCDE\nFGHIJ\nKLMNO", str);
+    }
+}
+
+test "Terminal: scrollLeft and scrollRight keep pending wrap" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 3, .cols = 5 });
+    defer t.deinit(alloc);
+
+    try t.printString("ABCDE\nFGHIJ\nKLMNO");
+    try testing.expect(t.screens.active.cursor.pending_wrap);
+    t.scrollLeft(1);
+    try testing.expect(t.screens.active.cursor.pending_wrap);
+    t.scrollRight(1);
+    try testing.expect(t.screens.active.cursor.pending_wrap);
+}
+
+test "Terminal: scrollLeft and scrollRight split wide characters" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 1, .cols = 6 });
+    defer t.deinit(alloc);
+
+    try t.printString("A😀B😀");
+    t.modes.set(.enable_left_and_right_margin, true);
+    t.setLeftAndRightMargin(3, 5);
+    t.setCursorPos(1, 3);
+    t.scrollLeft(1);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings("A B", str);
+    }
+    t.setLeftAndRightMargin(1, 6);
+    t.setCursorPos(1, 1);
+    try t.printString("A😀B😀");
+    t.scrollRight(1);
+    {
+        const str = try t.plainString(alloc);
+        defer alloc.free(str);
+        try testing.expectEqualStrings(" A😀B", str);
+    }
+}
+
+test "Terminal: scrollLeft and scrollRight keep background color" {
+    const alloc = testing.allocator;
+    var t = try init(testing.io, alloc, .{ .rows = 3, .cols = 5 });
+    defer t.deinit(alloc);
+
+    try t.printString("ABCDE\nFGHIJ\nKLMNO");
+    try t.setAttribute(.{ .direct_color_bg = .{ .r = 0xFF, .g = 0, .b = 0 } });
+
+    // The blank columns are the right one, and then the left one.
+    for ([_]size.CellCountInt{ 4, 0 }) |x| {
+        if (x == 4) t.scrollLeft(1) else t.scrollRight(1);
+        for (0..3) |y| {
+            const cell = t.screens.active.pages.getCell(.{ .active = .{
+                .x = x,
+                .y = @intCast(y),
+            } }).?.cell;
+            try testing.expectEqual(.bg_color_rgb, cell.content_tag);
+            try testing.expectEqual(
+                Cell.RGB{ .r = 0xFF, .g = 0, .b = 0 },
+                cell.content.color_rgb,
+            );
+        }
+    }
 }
 
 test "Terminal: insertColumns" {
